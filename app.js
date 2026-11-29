@@ -45,6 +45,11 @@ async function startServer() {
     });
 }
 
-startServer();
+// Jalankan server hanya saat file dipanggil langsung (node app.js).
+// Saat di-import oleh Vitest/Supertest, cukup ekspor instance Express-nya
+// agar tidak membuka port atau koneksi database selama pengujian.
+if (process.env.NODE_ENV !== 'test') {
+    startServer();
+}
 
 module.exports = app;

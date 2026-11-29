@@ -6,14 +6,23 @@
   "scripts": {
     "start": "node app.js",
     "dev": "node --watch app.js",
-    "test": "node tests/crud.test.js"
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:legacy": "node tests/crud.test.js"
   },
   "dependencies": {
     "ejs": "^7.0.2",
     "express": "^5.3.0",
     "pg": "^8.13.1"
   },
-  "devDependencies": {},
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  },
   "keywords": [
     "express",
     "ejs",
