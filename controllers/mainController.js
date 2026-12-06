@@ -2,6 +2,7 @@ const produkModel = require('../models/produkModel');
 const config = require('../config/appConfig');
 const db = require('../config/database');
 const { formatRupiah, formatDate } = require('../utils/formatter');
+const { validateProdukInput, parseHarga, sanitizeText, stripHtmlTags } = require('../utils/validator');
 
 // ==========================================
 // 1. KONTROLER FRONTEND WEB (EJS VIEWS)
@@ -81,14 +82,15 @@ const getJualPage = (req, res) => {
 // CREATE (ACTION): Simpan Iklan Baru ke Database
 const postJualProduk = async (req, res) => {
     try {
-        const { nama, kategori, harga, kondisi, lokasi, gambar, deskripsi } = req.body;
-
-        if (!nama || !harga) {
-            return res.render('jual', {
+        const validation = validateProdukInput(req.body);
+        if (!validation.ok) {
+            return res.status(400).render('jual', {
                 title: 'Pasang Iklan Hardware - Stalin Store',
-                error: 'Nama produk dan Harga wajib diisi!'
+                error: validation.errors.join(' ')
             });
         }
+
+        const { nama, kategori, harga, kondisi, lokasi, gambar, deskripsi } = validation.data;
 
         const sellerUser = req.session.user || {
             id: 1,
@@ -97,19 +99,21 @@ const postJualProduk = async (req, res) => {
             lokasi: lokasi || "Sleman, D.I. Yogyakarta"
         };
 
+        const safeLokasi = lokasi || sellerUser.lokasi;
+
         const newAd = await produkModel.create({
             nama,
             kategori,
             harga,
             kondisi,
-            lokasi: lokasi || sellerUser.lokasi,
+            lokasi: safeLokasi,
             gambar,
             deskripsi,
             penjual: {
                 id: sellerUser.id,
                 nama: sellerUser.nama,
                 no_hp: sellerUser.no_hp,
-                lokasi: lokasi || sellerUser.lokasi
+                lokasi: safeLokasi
             }
         });
 
@@ -121,9 +125,9 @@ const postJualProduk = async (req, res) => {
         res.redirect(`/produk/${newAd.id}`);
     } catch (err) {
         console.error('Error postJualProduk:', err);
-        res.render('jual', {
+        res.status(500).render('jual', {
             title: 'Pasang Iklan Hardware - Stalin Store',
-            error: 'Gagal menyimpan produk ke database: ' + err.message
+            error: 'Gagal menyimpan produk ke database. Silakan coba lagi.'
         });
     }
 };
@@ -157,18 +161,19 @@ const getEditPage = async (req, res) => {
 const postUpdateProduk = async (req, res) => {
     try {
         const id = req.params.id;
-        const { nama, kategori, harga, kondisi, lokasi, gambar, deskripsi, stok } = req.body;
+        const validation = validateProdukInput(req.body);
 
-        if (!nama || !harga) {
+        if (!validation.ok) {
             const produk = await produkModel.getById(id);
-            return res.render('edit', {
-                title: `Edit Iklan: ${nama} - Stalin Store`,
-                produk: { ...produk, ...req.body },
-                error: 'Nama produk dan Harga tidak boleh kosong!'
+            return res.status(400).render('edit', {
+                title: `Edit Iklan - Stalin Store`,
+                produk: { ...(produk || {}), ...req.body, id },
+                error: validation.errors.join(' ')
             });
         }
 
-        const isAvailable = stok === 'true' || stok === true || stok === 'on';
+        const { nama, kategori, harga, kondisi, lokasi, gambar, deskripsi } = validation.data;
+        const isAvailable = req.body.stok === 'true' || req.body.stok === true || req.body.stok === 'on';
 
         const updated = await produkModel.update(id, {
             nama,
@@ -304,14 +309,16 @@ const getDetailProdukAPI = async (req, res) => {
 // POST /api/produk - Menambahkan Data Baru ke Dalam Database
 const createProdukAPI = async (req, res) => {
     try {
-        const { nama, kategori, harga, kondisi, lokasi, gambar, deskripsi } = req.body;
-
-        if (!nama || !harga) {
+        const validation = validateProdukInput(req.body);
+        if (!validation.ok) {
             return res.status(400).json({
                 sukses: false,
-                pesan: "Validasi gagal: Atribut 'nama' dan 'harga' wajib disertakan!"
+                pesan: "Validasi gagal",
+                errors: validation.errors
             });
         }
+
+        const { nama, kategori, harga, kondisi, lokasi, gambar, deskripsi } = validation.data;
 
         const newProduct = await produkModel.create({
             nama,
@@ -321,8 +328,8 @@ const createProdukAPI = async (req, res) => {
             lokasi,
             gambar,
             deskripsi,
-            stok: req.body.stok !== undefined ? req.body.stok : true,
-            penjual: req.body.penjual || {
+            stok: req.body.stok !== undefined ? (req.body.stok === true || req.body.stok === 'true') : true,
+            penjual: {
                 id: 1,
                 nama: "Budi Hartono",
                 no_hp: "0812-3456-7890",
@@ -357,7 +364,32 @@ const updateProdukAPI = async (req, res) => {
             });
         }
 
-        const updated = await produkModel.update(id, req.body);
+        // Validasi field yang dikirim (partial update, tapi nilai tetap harus valid)
+        const merged = {
+            nama: req.body.nama !== undefined ? req.body.nama : existing.nama,
+            kategori: req.body.kategori !== undefined ? req.body.kategori : existing.kategori,
+            harga: req.body.harga !== undefined ? req.body.harga : existing.harga,
+            kondisi: req.body.kondisi !== undefined ? req.body.kondisi : existing.kondisi,
+            lokasi: req.body.lokasi !== undefined ? req.body.lokasi : existing.lokasi,
+            gambar: req.body.gambar !== undefined ? req.body.gambar : existing.gambar,
+            deskripsi: req.body.deskripsi !== undefined ? req.body.deskripsi : existing.deskripsi
+        };
+
+        const validation = validateProdukInput(merged);
+        if (!validation.ok) {
+            return res.status(400).json({
+                sukses: false,
+                pesan: "Validasi gagal",
+                errors: validation.errors
+            });
+        }
+
+        const payload = { ...validation.data };
+        if (req.body.stok !== undefined) {
+            payload.stok = req.body.stok === true || req.body.stok === 'true';
+        }
+
+        const updated = await produkModel.update(id, payload);
 
         res.status(200).json({
             sukses: true,

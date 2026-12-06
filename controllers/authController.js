@@ -1,6 +1,7 @@
 const userModel = require('../models/userModel');
 const produkModel = require('../models/produkModel');
 const { formatRupiah } = require('../utils/formatter');
+const { validateRegisterInput, validateProfileInput, sanitizeText } = require('../utils/validator');
 
 // Halaman Login
 const getLoginPage = (req, res) => {
@@ -18,14 +19,25 @@ const getLoginPage = (req, res) => {
 // Proses Login
 const postLogin = async (req, res) => {
     try {
-        const { email, password, redirectUrl } = req.body;
+        const email = sanitizeText(req.body.email).toLowerCase();
+        const password = String(req.body.password || '');
+        const redirectUrl = req.body.redirectUrl || '/profile';
+
+        if (!email || !password) {
+            return res.status(400).render('login', {
+                title: 'Login Akun - Stalin Store',
+                redirectUrl,
+                error: 'Email dan password wajib diisi.'
+            });
+        }
+
         const user = await userModel.findByEmail(email);
 
         if (!user || user.password !== password) {
-            return res.render('login', {
+            return res.status(200).render('login', {
                 title: 'Login Akun - Stalin Store',
-                redirectUrl: redirectUrl || '/',
-                error: 'Email atau password yang Anda masukkan salah! (Coba: user@stalinstore.com / password123)'
+                redirectUrl,
+                error: 'Email atau password yang Anda masukkan salah.'
             });
         }
 
@@ -46,12 +58,12 @@ const postLogin = async (req, res) => {
             message: `Selamat datang kembali, ${user.nama}!`
         };
 
-        res.redirect(redirectUrl || '/profile');
+        res.redirect(redirectUrl);
     } catch (err) {
         console.error('Error postLogin:', err);
-        res.render('login', {
+        res.status(500).render('login', {
             title: 'Login Akun - Stalin Store',
-            redirectUrl: '/',
+            redirectUrl: '/profile',
             error: 'Terjadi kesalahan sistem saat proses login.'
         });
     }
@@ -71,18 +83,19 @@ const getRegisterPage = (req, res) => {
 // Proses Pendaftaran Akun
 const postRegister = async (req, res) => {
     try {
-        const { nama, email, password, no_hp, lokasi } = req.body;
-
-        if (!nama || !email || !password) {
-            return res.render('register', {
+        const validation = validateRegisterInput(req.body);
+        if (!validation.ok) {
+            return res.status(400).render('register', {
                 title: 'Daftar Akun Baru - Stalin Store',
-                error: 'Mohon isi seluruh field wajib (Nama, Email, dan Password)!'
+                error: validation.errors.join(' ')
             });
         }
 
+        const { nama, email, password, no_hp, lokasi } = validation.data;
+
         const existingUser = await userModel.findByEmail(email);
         if (existingUser) {
-            return res.render('register', {
+            return res.status(200).render('register', {
                 title: 'Daftar Akun Baru - Stalin Store',
                 error: 'Email ini sudah terdaftar. Silakan gunakan email lain atau login langsung.'
             });
@@ -106,7 +119,7 @@ const postRegister = async (req, res) => {
         res.redirect('/profile');
     } catch (err) {
         console.error('Error postRegister:', err);
-        res.render('register', {
+        res.status(500).render('register', {
             title: 'Daftar Akun Baru - Stalin Store',
             error: 'Terjadi kesalahan sistem saat proses registrasi.'
         });
@@ -130,7 +143,8 @@ const getProfilePage = async (req, res) => {
             profileUser: currentUser,
             userAds,
             formatRupiah,
-            message: null
+            message: null,
+            error: null
         });
     } catch (err) {
         console.error('Error getProfilePage:', err);
@@ -142,27 +156,31 @@ const getProfilePage = async (req, res) => {
 const postUpdateProfile = async (req, res) => {
     try {
         const currentUser = req.session.user;
-        const { nama, no_hp, lokasi, bio } = req.body;
+        const validation = validateProfileInput(req.body);
+        if (!validation.ok) {
+            const userAds = await produkModel.getByUserId(currentUser.id);
+            return res.status(400).render('profile', {
+                title: `Profil Saya - ${currentUser.nama}`,
+                profileUser: currentUser,
+                userAds,
+                formatRupiah,
+                message: null,
+                error: validation.errors.join(' ')
+            });
+        }
 
-        const updated = await userModel.updateProfile(currentUser.id, {
-            nama,
-            no_hp,
-            lokasi,
-            bio
-        });
-
+        const updated = await userModel.updateProfile(currentUser.id, validation.data);
         if (updated) {
             req.session.user = updated;
         }
 
         const userAds = await produkModel.getByUserId(currentUser.id);
-
         res.render('profile', {
             title: `Profil Saya - ${(updated || currentUser).nama}`,
             profileUser: updated || currentUser,
             userAds,
             formatRupiah,
-            message: 'Profil berhasil diperbarui di database!'
+            message: 'Profil berhasil diperbarui dengan aman (input tervalidasi & tersanitasi).'
         });
     } catch (err) {
         console.error('Error postUpdateProfile:', err);
