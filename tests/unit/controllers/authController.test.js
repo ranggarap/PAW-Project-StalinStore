@@ -210,7 +210,7 @@ describe('controllers/authController', () => {
         it('postUpdateProfile mempertahankan user lama bila update gagal', async () => {
             vi.spyOn(userModel, 'updateProfile').mockResolvedValue(null);
             vi.spyOn(produkModel, 'getByUserId').mockResolvedValue([]);
-            const req = createMockReq({ body: { nama: 'X' }, session: { user: adminUser } });
+            const req = createMockReq({ body: { nama: 'Nama Valid', no_hp: '081234567890', lokasi: 'Sleman', bio: 'Bio' }, session: { user: adminUser } });
             const res = createMockRes();
 
             await authController.postUpdateProfile(req, res);
@@ -224,7 +224,7 @@ describe('controllers/authController', () => {
             const res = createMockRes();
 
             await authController.postUpdateProfile(
-                createMockReq({ body: {}, session: { user: adminUser } }), res
+                createMockReq({ body: { nama: 'Nama Valid', no_hp: '081234567890', lokasi: 'Sleman', bio: 'Bio' }, session: { user: adminUser } }), res
             );
 
             expect(res.redirectUrl).toBe('/profile');

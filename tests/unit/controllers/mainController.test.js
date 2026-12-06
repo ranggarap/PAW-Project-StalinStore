@@ -272,11 +272,11 @@ describe('controllers/mainController', () => {
             const res = createMockRes();
 
             await mainController.postJualProduk(
-                createMockReq({ body: { nama: 'Test', harga: 1000 }, session: {} }), res
+                createMockReq({ body: { nama: 'Test Produk', harga: 1000, kategori: 'Laptop', kondisi: 'Bekas', lokasi: 'Sleman', deskripsi: 'tes' }, session: {} }), res
             );
 
             expect(res.view).toBe('jual');
-            expect(res.viewOptions.error).toContain('simpan gagal');
+            expect(res.viewOptions.error).toContain('Gagal menyimpan produk');
         });
 
         it('getEditPage redirect saat produk tidak ditemukan', async () => {
@@ -325,7 +325,7 @@ describe('controllers/mainController', () => {
             const updateSpy = vi.spyOn(produkModel, 'update').mockResolvedValue(products[0]);
             const req = createMockReq({
                 params: { id: '1' },
-                body: { nama: 'Produk edit', harga: '100000', stok: 'true' },
+                body: { nama: 'Produk edit', harga: '100000', stok: 'true', kategori: 'Laptop', kondisi: 'Bekas', lokasi: 'Sleman', deskripsi: 'Desk' },
                 session: {}
             });
             const res = createMockRes();
@@ -341,7 +341,7 @@ describe('controllers/mainController', () => {
             const res = createMockRes();
 
             await mainController.postUpdateProduk(
-                createMockReq({ params: { id: '404' }, body: { nama: 'X', harga: 1 }, session: {} }), res
+                createMockReq({ params: { id: '404' }, body: { nama: 'Produk X', harga: 10000, kategori: 'Laptop', kondisi: 'Bekas' }, session: {} }), res
             );
 
             expect(res.statusCode).toBe(404);
@@ -349,7 +349,7 @@ describe('controllers/mainController', () => {
 
         it('postUpdateProduk redirect ke detail saat model gagal', async () => {
             vi.spyOn(produkModel, 'update').mockRejectedValue(new Error('update error'));
-            const req = createMockReq({ params: { id: '7' }, body: { nama: 'X', harga: 1 }, session: {} });
+            const req = createMockReq({ params: { id: '7' }, body: { nama: 'Produk X', harga: 10000, kategori: 'Laptop', kondisi: 'Bekas' }, session: {} });
             const res = createMockRes();
 
             await mainController.postUpdateProduk(req, res);
