@@ -1,0 +1,131 @@
+[2026-12-06T13:05:46.253Z] POST /api/produk - 400
+[2026-12-06T13:05:46.282Z] POST /api/produk - 400
+[2026-12-06T13:05:46.293Z] POST /api/produk - 400
+[2026-12-06T13:05:46.304Z] POST /api/produk - 400
+[2026-12-06T13:05:46.313Z] POST /api/produk - 201
+[2026-12-06T13:05:46.322Z] GET /api/produk?q=%27%20OR%20%271%27%3D%271 - 200
+[2026-12-06T13:05:46.333Z] GET /?q=%27%20OR%20%271%27%3D%271 - 200
+[2026-12-06T13:05:46.354Z] POST /api/chat - 200
+[2026-12-06T13:05:46.387Z] POST /register - 400
+[2026-12-06T13:05:46.395Z] POST /register - 302
+{
+  "hugeNumber": {
+    "status": 400,
+    "body": {
+      "sukses": false,
+      "pesan": "Validasi gagal",
+      "errors": [
+        "Harga terlalu besar. Maksimal Rp 2.000.000.000."
+      ]
+    }
+  },
+  "missingName": {
+    "status": 400,
+    "body": {
+      "sukses": false,
+      "pesan": "Validasi gagal",
+      "errors": [
+        "Nama produk wajib diisi."
+      ]
+    }
+  },
+  "wrongType": {
+    "status": 400,
+    "body": {
+      "sukses": false,
+      "pesan": "Validasi gagal",
+      "errors": [
+        "Harga harus berupa angka yang valid."
+      ]
+    }
+  },
+  "emptySpacesName": {
+    "status": 400,
+    "body": {
+      "sukses": false,
+      "pesan": "Validasi gagal",
+      "errors": [
+        "Nama produk wajib diisi."
+      ]
+    }
+  },
+  "sanitized": {
+    "status": 201,
+    "body": {
+      "sukses": true,
+      "nama": "Rizki Ramadan",
+      "lokasi": "Sleman",
+      "deskripsi": "tes deskripsi",
+      "harga": 1500000
+    }
+  },
+  "sqli": {
+    "status": 200,
+    "total": 0,
+    "sampleNames": []
+  },
+  "sqliWeb": {
+    "status": 200,
+    "containsAllProductsLeak": 0,
+    "bodyLength": 24479
+  },
+  "xssChat": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "reply": "Terima kasih telah bertanya di Stalin Store! Terkait pertanyaan Anda \"alert('XSS dari ' + document.cookie)\", kami memiliki beragam komponen PC, laptop, monitor, dan aksesoris yang siap melengkapi kebutuhan komputasi Anda.\n\nJika membutuhkan konfirmasi teknis khusus atau ingin transaksi langsung, Anda juga dapat menghubungi admin toko kami, **Budi Hartono**, melalui WhatsApp di **0812-3456-7890**.",
+        "products": [
+          {
+            "id": 9,
+            "nama": "Rizki Ramadan",
+            "kategori": "Laptop",
+            "harga": 1500000,
+            "stok": true,
+            "gambar": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=600&q=80",
+            "lokasi": "Sleman",
+            "waktu_post": "Hari ini",
+            "kondisi": "Baru",
+            "deskripsi": "tes deskripsi",
+            "penjual": {
+              "id": 1,
+              "nama": "Budi Hartono",
+              "no_hp": "0812-3456-7890",
+              "lokasi": "Sleman"
+            }
+          },
+          {
+            "id": 1,
+            "nama": "Laptop ASUS ROG Strix SCAR 15 Core i9 RTX 3070Ti",
+            "kategori": "Laptop",
+            "harga": 21500000,
+            "stok": true,
+            "gambar": "https://images.unsplash.com/photo-1603302576837-37561b2e2302?auto=format&fit=crop&w=600&q=80",
+            "lokasi": "Sleman, D.I. Yogyakarta",
+            "waktu_post": "Hari ini",
+            "kondisi": "Bekas",
+            "deskripsi": "Kondisi mulus 98%, pemakaian pribadi untuk editing & gaming ringan. Kelengkapan fullset original box, charger, manual.",
+            "penjual": {
+              "id": 1,
+              "nama": "Budi Hartono",
+              "no_hp": "0812-3456-7890",
+              "lokasi": "Sleman, D.I. Yogyakarta"
+            }
+          }
+        ],
+        "guardrailBlocked": false,
+        "source": "fallback_general",
+        "responseTimeMs": 21,
+        "timestamp": "2026-12-06T13:05:46.376Z"
+      }
+    }
+  },
+  "registerInvalid": {
+    "status": 400,
+    "hasError": true
+  },
+  "registerSanitized": {
+    "status": 302,
+    "redirected": "/profile"
+  }
+}
