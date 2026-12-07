@@ -50,6 +50,13 @@
             </div>
         <% } %>
 
+        <% if (typeof error !== 'undefined' && error) { %>
+            <div class="mb-6 p-3 rounded bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center justify-between">
+                <span><%= error %></span>
+                <span class="cursor-pointer font-bold" onclick="this.parentElement.remove()">✕</span>
+            </div>
+        <% } %>
+
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
             <!-- Kolom Kiri: Kartu Profil & Edit Profil (1 Kolom) -->
