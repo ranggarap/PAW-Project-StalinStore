@@ -1,0 +1,17 @@
+@startuml
+' ============================================
+' State Machine Diagram — Status Stok Produk
+' PJ: Rangga Fadhilah Akbar (20240140211)
+' Kategori: Behavioral UML
+' ============================================
+title State Machine Diagram — Status Stok Produk\nPJ: Rangga Fadhilah Akbar (20240140211)
+
+[*] --> Tersedia : create (stok = true)
+Tersedia --> Terjual : toggleStok()
+Terjual --> Tersedia : toggleStok()
+Tersedia --> Tersedia : edit data produk
+Terjual --> Terjual : edit data produk
+Tersedia --> Dihapus : delete()
+Terjual --> Dihapus : delete()
+Dihapus --> [*]
+@enduml

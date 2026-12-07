@@ -1,0 +1,60 @@
+@startuml
+' ============================================
+' Package Diagram — Stalin Store
+' PJ: Rangga Fadhilah Akbar (20240140211)
+' Kategori: Structural UML
+' ============================================
+title Package Diagram — Stalin Store\nPJ: Rangga Fadhilah Akbar (20240140211)
+skinparam packageStyle rectangle
+
+package "routes" as routes {
+  [index.js]
+  [chat.routes.js]
+}
+
+package "controllers" as controllers {
+  [mainController.js]
+  [authController.js]
+  [chat.controller.js]
+}
+
+package "models" as models {
+  [produkModel.js]
+  [userModel.js]
+}
+
+package "services" as services {
+  [gemini.service.js]
+}
+
+package "middlewares" as middlewares {
+  [auth.js]
+  [logger.js]
+  [validateChatInput.js]
+}
+
+package "utils" as utils {
+  [validator.js]
+  [formatter.js]
+}
+
+package "config" as config {
+  [appConfig.js]
+  [database.js]
+  [gemini.js]
+}
+
+package "views" as views {
+  [*.ejs]
+}
+
+routes ..> controllers
+controllers ..> models
+controllers ..> services
+controllers ..> utils
+services ..> models
+services ..> config
+models ..> config
+middlewares ..> config
+views ..> controllers
+@enduml
