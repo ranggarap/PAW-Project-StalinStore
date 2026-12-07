@@ -1,0 +1,44 @@
+@startuml
+' ============================================
+' Component Diagram — Stalin Store
+' PJ: Sheillo Agra Putratama (20240140249)
+' Kategori: Structural UML
+' ============================================
+title Component Diagram — Stalin Store\nPJ: Sheillo Agra Putratama (20240140249)
+skinparam componentStyle rectangle
+
+package "Browser / Client" {
+  [EJS Views] as EJS
+  [Client-side JS] as JS
+}
+
+package "Node.js + Express 5" {
+  [Routes] as ROUTES
+  [Middlewares] as MW
+  [Controllers] as CTRL
+  [Services] as SVC
+  [Models] as MODELS
+  [Utils] as UTILS
+  [Config] as CONFIG
+}
+
+package "Data & External Services" {
+  database "PostgreSQL" as DB
+  [Google Gemini API] as GEMINI
+  [WhatsApp Admin] as WA
+}
+
+EJS --> ROUTES : HTTP request
+JS --> ROUTES : POST /api/chat
+ROUTES --> MW
+MW --> CTRL
+CTRL --> SVC
+CTRL --> MODELS
+CTRL --> UTILS
+SVC --> GEMINI
+SVC --> MODELS
+MODELS --> DB
+MODELS --> CONFIG
+CTRL --> CONFIG
+EJS --> WA : tautan
+@enduml

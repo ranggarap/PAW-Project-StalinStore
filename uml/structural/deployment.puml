@@ -1,0 +1,42 @@
+@startuml
+' ============================================
+' Deployment Diagram — Stalin Store
+' PJ: Sheillo Agra Putratama (20240140249)
+' Kategori: Structural UML
+' ============================================
+title Deployment Diagram — Stalin Store\nPJ: Sheillo Agra Putratama (20240140249)
+
+node "«device» Perangkat Pengguna" as Client {
+  artifact "Browser (Chrome / Firefox / Edge)" as Browser
+  artifact "EJS + Client JS" as UI
+  Browser -- UI
+}
+
+node "«node» Server Aplikasi\nNode.js 22 + Express 5" as AppServer {
+  artifact "app.js" as App
+  artifact "routes/" as Routes
+  artifact "controllers/" as Ctrl
+  artifact "models/" as Models
+  artifact "services/" as Services
+  artifact "views/" as Views
+  App --> Routes
+  Routes --> Ctrl
+  Ctrl --> Models
+  Ctrl --> Services
+  Ctrl --> Views
+}
+
+node "«node» Server Database" as DbServer {
+  database "PostgreSQL\ntabel users & produk" as PG
+}
+
+node "«node» Layanan Eksternal" as Cloud {
+  artifact "Google Gemini API" as Gemini
+  artifact "WhatsApp Admin (wa.me)" as WA
+}
+
+Browser --> App : HTTPS / HTTP
+Models --> PG : TCP 5432
+Services --> Gemini : HTTPS
+UI --> WA : link wa.me
+@enduml

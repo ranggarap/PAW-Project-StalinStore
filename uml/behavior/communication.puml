@@ -1,0 +1,31 @@
+@startuml
+' ============================================
+' Communication Diagram — Alur Chat AI
+' PJ: Sheillo Agra Putratama (20240140249)
+' Kategori: Behavioral UML
+' ============================================
+title Communication Diagram — Alur Chat AI\nPJ: Sheillo Agra Putratama (20240140249)
+skinparam linetype ortho
+
+object "Pengguna" as U
+object "chat.ejs" as V
+object "chat.routes" as R
+object "validateChatInput" as M
+object "chat.controller" as C
+object "gemini.service" as S
+object "produkModel" as P
+object "Database" as D
+
+U --> V : 1: input pesan
+V --> R : 2: POST /api/chat
+R --> M : 3: validasi & sanitasi
+M --> C : 4: next() + sanitizedMessage
+C --> S : 5: generateResponse()
+S --> P : 6: getAll()
+P --> D : 7: SELECT (parameterized)
+D --> P : 8: rows
+P --> S : 9: daftar produk
+S --> C : 10: { reply, products }
+C --> V : 11: JSON response
+V --> U : 12: render + escapeHtml
+@enduml
