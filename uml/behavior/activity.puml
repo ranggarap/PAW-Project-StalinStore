@@ -13,20 +13,16 @@ if (Sudah login?) then (tidak)
   :Login berhasil;
 endif
 
-:Tampilkan form pasang iklan;
-
 repeat
+  :Tampilkan form pasang iklan;
   :Isi nama, kategori, harga, kondisi, lokasi, gambar, deskripsi;
   :Submit POST /jual;
-
-  if (Validasi server-side lolos?) then (tidak)
-    :Tampilkan pesan error + form terisi;
-  else (ya)
-    :Sanitasi input & simpan ke database;
-    :Set flash sukses;
-    :Redirect ke /produk/:id;
-  endif
+  :Validasi & sanitasi server-side;
+backward:Tampilkan pesan error + form terisi;
 repeat while (Validasi gagal?) is (ya) not (tidak)
 
+:Simpan produk ke database;
+:Set flash sukses;
+:Redirect ke /produk/:id;
 stop
 @enduml
