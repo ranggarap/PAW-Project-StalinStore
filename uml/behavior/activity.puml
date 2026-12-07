@@ -1,0 +1,32 @@
+@startuml
+' ============================================
+' Activity Diagram — Alur Pasang Iklan Produk
+' PJ: Andy Zaky Zein (20240140209)
+' Kategori: Behavioral UML
+' ============================================
+title Activity Diagram — Alur Pasang Iklan Produk\nPJ: Andy Zaky Zein (20240140209)
+
+start
+:Pengguna membuka /jual;
+if (Sudah login?) then (tidak)
+  :Redirect ke /login;
+  :Login berhasil;
+endif
+
+:Tampilkan form pasang iklan;
+
+repeat
+  :Isi nama, kategori, harga, kondisi, lokasi, gambar, deskripsi;
+  :Submit POST /jual;
+
+  if (Validasi server-side lolos?) then (tidak)
+    :Tampilkan pesan error + form terisi;
+  else (ya)
+    :Sanitasi input & simpan ke database;
+    :Set flash sukses;
+    :Redirect ke /produk/:id;
+  endif
+repeat while (Validasi gagal?) is (ya) not (tidak)
+
+stop
+@enduml
