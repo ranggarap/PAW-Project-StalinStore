@@ -1,0 +1,46 @@
+@startuml
+' ============================================
+' ERD — Database Stalin Store
+' PJ: Muhammad Choirul Rizal (20240140213)
+' Kategori: Structural UML
+' ============================================
+title ERD — Database Stalin Store\nPJ: Muhammad Choirul Rizal (20240140213)
+hide circle
+skinparam linetype ortho
+
+entity "users" as users {
+  * id : SERIAL <<PK>>
+  --
+  nama : VARCHAR(100)
+  email : VARCHAR(150) <<UK>>
+  password : VARCHAR(255)
+  no_hp : VARCHAR(50)
+  lokasi : VARCHAR(100)
+  bio : TEXT
+  avatar : TEXT
+  bergabung : VARCHAR(50)
+  created_at : TIMESTAMP
+}
+
+entity "produk" as produk {
+  * id : SERIAL <<PK>>
+  --
+  nama : VARCHAR(255)
+  kategori : VARCHAR(100)
+  harga : BIGINT
+  stok : BOOLEAN
+  gambar : TEXT
+  lokasi : VARCHAR(100)
+  waktu_post : VARCHAR(50)
+  kondisi : VARCHAR(50)
+  deskripsi : TEXT
+  penjual_id : INT
+  penjual_nama : VARCHAR(100)
+  penjual_nohp : VARCHAR(50)
+  penjual_lokasi : VARCHAR(100)
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+users ||--o{ produk : "menjual (penjual_id)"
+@enduml
