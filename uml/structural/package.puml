@@ -45,7 +45,7 @@ package "config" as config {
 }
 
 package "views" as views {
-  [*.ejs]
+  component "views/*.ejs" as ViewsFile
 }
 
 routes ..> controllers
