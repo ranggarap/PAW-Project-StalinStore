@@ -5,7 +5,8 @@
 ' Kategori: Behavioral UML
 ' ============================================
 title Communication Diagram — Alur Chat AI\nPJ: Sheillo Agra Putratama (20240140249)
-skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
 
 object "Pengguna" as U
 object "chat.ejs" as V
@@ -16,16 +17,11 @@ object "gemini.service" as S
 object "produkModel" as P
 object "Database" as D
 
-U --> V : 1: input pesan
-V --> R : 2: POST /api/chat
+U <-> V : 1: input pesan\n12: render + escapeHtml
+V <-> R : 2: POST /api/chat\n11: JSON response
 R --> M : 3: validasi & sanitasi
 M --> C : 4: next() + sanitizedMessage
-C --> S : 5: generateResponse()
-S --> P : 6: getAll()
-P --> D : 7: SELECT (parameterized)
-D --> P : 8: rows
-P --> S : 9: daftar produk
-S --> C : 10: { reply, products }
-C --> V : 11: JSON response
-V --> U : 12: render + escapeHtml
+C <-> S : 5: generateResponse()\n10: { reply, products }
+S <-> P : 6: getAll()\n9: daftar produk
+P <-> D : 7: SELECT (parameterized)\n8: rows
 @enduml
