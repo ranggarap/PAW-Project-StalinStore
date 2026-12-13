@@ -1,0 +1,43 @@
+Waktu eksekusi    : 2026-12-13T15:11:05.298Z
+Provider          : Google Gemini (model: gemini-1.5-flash)
+API key           : TIDAK TERKONFIGURASI
+Metode            : estimasi 1 token ≈ 4 karakter (bukan tokenizer resmi Gemini)
+
+Panjang system instruction + grounding katalog : 5632 karakter
+Estimasi token system instruction              : 1408 token
+
+No | Panjang pesan user | Estimasi token input | Estimasi token output (asumsi 80)
+---|--------------------|----------------------|--------------------------------
+1  |                 43 |                 1419 |                             80
+2  |                 38 |                 1418 |                             80
+3  |                 50 |                 1421 |                             80
+4  |                 65 |                 1425 |                             80
+5  |                 70 |                 1426 |                             80
+
+Rincian per prompt:
+- "Berapa harga Laptop ASUS ROG Strix SCAR 15?"
+  input  : 5675 karakter ≈ 1419 token
+  output : ± 80 token (estimasi jawaban 1-2 paragraf)
+  total  : ≈ 1499 token per percakapan
+- "Apa saja produk yang tersedia di toko?"
+  input  : 5670 karakter ≈ 1418 token
+  output : ± 80 token (estimasi jawaban 1-2 paragraf)
+  total  : ≈ 1498 token per percakapan
+- "Rekomendasikan laptop gaming yang tersedia di toko"
+  input  : 5682 karakter ≈ 1421 token
+  output : ± 80 token (estimasi jawaban 1-2 paragraf)
+  total  : ≈ 1501 token per percakapan
+- "Saya mau panduan merakit PC dengan budget 10 Juta yang kompatibel"
+  input  : 5697 karakter ≈ 1425 token
+  output : ± 80 token (estimasi jawaban 1-2 paragraf)
+  total  : ≈ 1505 token per percakapan
+- "Jika barang incaran saya habis, apakah ada rekomendasi part pengganti?"
+  input  : 5702 karakter ≈ 1426 token
+  output : ± 80 token (estimasi jawaban 1-2 paragraf)
+  total  : ≈ 1506 token per percakapan
+
+Catatan:
+- Angka di atas adalah ESTIMASI, bukan usageMetadata dari Gemini.
+- Untuk data token riil diperlukan GEMINI_API_KEY yang valid dan kuota aktif.
+- Komponen terbesar prompt adalah grounding katalog (system instruction),
+  sehingga biaya token relatif stabil berapa pun pertanyaan pengguna.
