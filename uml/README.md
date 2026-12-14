@@ -1,39 +1,30 @@
 # UML Diagrams — Stalin Store
 
-Dokumentasi UML dalam format **PlantUML** (`.puml`). Satu diagram = satu file agar mudah dibaca dan direview.
-
-## Cara melihat diagram
-
-**VS Code**
-1. Install ekstensi **PlantUML** (`jebbs.plantuml`).
-2. Buka file `.puml`, lalu tekan `Alt + D` untuk preview.
-
-**IntelliJ IDEA / WebStorm**
-- Install plugin **PlantUML Integration**, lalu klik file `.puml` untuk melihat preview.
-
-**Online (tanpa install)**
-- Buka <https://www.plantuml.com/plantuml/uml/>, lalu paste isi file `.puml`.
-
-**CLI (butuh Java)**
-```bash
-java -jar plantuml.jar -tpng uml/behavior/*.puml uml/structural/*.puml
-```
+Dokumentasi UML dalam format **Markdown + Mermaid**. Satu diagram = satu file, dan GitHub langsung merender diagramnya tanpa perlu install ekstensi atau aplikasi tambahan.
 
 ## Daftar file
 
 | Kategori | Diagram | File | PJ |
 |---|---|---|---|
-| Behavioral | Use Case | `behavior/use-case.puml` | Rangga Fadhilah Akbar |
-| Behavioral | Activity | `behavior/activity.puml` | Andy Zaky Zein |
-| Behavioral | Sequence | `behavior/sequence.puml` | Andy Zaky Zein |
-| Behavioral | State Machine | `behavior/state-machine.puml` | Rangga Fadhilah Akbar |
-| Behavioral | Communication | `behavior/communication.puml` | Sheillo Agra Putratama |
-| Structural | Class | `structural/class.puml` | Muhammad Choirul Rizal |
-| Structural | ERD | `structural/erd.puml` | Muhammad Choirul Rizal |
-| Structural | Component | `structural/component.puml` | Sheillo Agra Putratama |
-| Structural | Deployment | `structural/deployment.puml` | Sheillo Agra Putratama |
-| Structural | Package | `structural/package.puml` | Rangga Fadhilah Akbar |
+| Behavioral | Use Case | [`behavior/use-case.md`](behavior/use-case.md) | Rangga Fadhilah Akbar |
+| Behavioral | Activity | [`behavior/activity.md`](behavior/activity.md) | Andy Zaky Zein |
+| Behavioral | Sequence | [`behavior/sequence.md`](behavior/sequence.md) | Andy Zaky Zein |
+| Behavioral | State Machine | [`behavior/state-machine.md`](behavior/state-machine.md) | Rangga Fadhilah Akbar |
+| Behavioral | Communication | [`behavior/communication.md`](behavior/communication.md) | Sheillo Agra Putratama |
+| Structural | Class | [`structural/class.md`](structural/class.md) | Muhammad Choirul Rizal |
+| Structural | ERD | [`structural/erd.md`](structural/erd.md) | Muhammad Choirul Rizal |
+| Structural | Component | [`structural/component.md`](structural/component.md) | Sheillo Agra Putratama |
+| Structural | Deployment | [`structural/deployment.md`](structural/deployment.md) | Sheillo Agra Putratama |
+| Structural | Package | [`structural/package.md`](structural/package.md) | Rangga Fadhilah Akbar |
+
+## Cara membaca
+
+- **GitHub:** buka file `.md`-nya, diagram Mermaid otomatis tampil di halaman.
+- **VS Code:** preview Markdown (`Ctrl+Shift+V`) sudah mendukung Mermaid.
+- **Lokal / offline:** cukup lihat blok ` ```mermaid `, atau tempel isinya ke <https://mermaid.live>.
 
 ## Catatan
-- Nama diagram dan PJ tercantum pada `title` di setiap file.
-- Semua file sudah divalidasi dengan `plantuml -checkonly` dan berhasil dirender ke PNG.
+
+- Judul diagram dan nama PJ tercantum di bagian atas setiap file.
+- Semua diagram sudah divalidasi dengan Mermaid (parse + render) dan berhasil ditampilkan tanpa error.
+- Diagram disimpan sebagai teks, sehingga perubahan bisa di-review lewat diff seperti kode biasa.
