@@ -3,6 +3,7 @@ const config = require('../config/appConfig');
 const db = require('../config/database');
 const { formatRupiah, formatDate } = require('../utils/formatter');
 const { validateProdukInput, parseHarga, sanitizeText, stripHtmlTags } = require('../utils/validator');
+const telegramNotification = require('../services/telegramNotification.service');
 
 // ==========================================
 // 1. KONTROLER FRONTEND WEB (EJS VIEWS)
@@ -116,6 +117,10 @@ const postJualProduk = async (req, res) => {
                 lokasi: safeLokasi
             }
         });
+
+        // Notifikasi Telegram hanya dikirim setelah produk benar-benar tersimpan.
+        // Kegagalan Telegram tidak memengaruhi hasil proses bisnis.
+        await telegramNotification.notifyNewProduct(newAd);
 
         req.session.flash = {
             type: 'success',
@@ -235,7 +240,10 @@ const postDeleteProduk = async (req, res) => {
 const postToggleStok = async (req, res) => {
     try {
         const id = req.params.id;
-        await produkModel.toggleStok(id);
+        const updated = await produkModel.toggleStok(id);
+        if (updated) {
+            await telegramNotification.notifyStockChanged(updated);
+        }
         const referer = req.get('Referrer') || `/produk/${id}`;
         res.redirect(referer);
     } catch (err) {
@@ -336,6 +344,8 @@ const createProdukAPI = async (req, res) => {
                 lokasi: lokasi || "Sleman, D.I. Yogyakarta"
             }
         });
+
+        await telegramNotification.notifyNewProduct(newProduct);
 
         res.status(201).json({
             sukses: true,

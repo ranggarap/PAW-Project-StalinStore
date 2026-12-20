@@ -2,6 +2,7 @@ const userModel = require('../models/userModel');
 const produkModel = require('../models/produkModel');
 const { formatRupiah } = require('../utils/formatter');
 const { validateRegisterInput, validateProfileInput, sanitizeText } = require('../utils/validator');
+const telegramNotification = require('../services/telegramNotification.service');
 
 // Halaman Login
 const getLoginPage = (req, res) => {
@@ -108,6 +109,9 @@ const postRegister = async (req, res) => {
             no_hp,
             lokasi
         });
+
+        // Notifikasi hanya dikirim setelah akun berhasil dibuat (tanpa menyertakan password).
+        await telegramNotification.notifyNewUser(newUser);
 
         // Otomatis login setelah daftar
         req.session.user = newUser;
