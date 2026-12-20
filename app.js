@@ -3,6 +3,8 @@ const path = require('path');
 const config = require('./config/appConfig');
 const db = require('./config/database');
 const geminiConfig = require('./config/gemini');
+const telegramConfig = require('./config/telegram');
+const telegramBot = require('./services/telegramBot.service');
 const logger = require('./middlewares/logger');
 const { sessionMiddleware } = require('./middlewares/auth');
 const routes = require('./routes'); 
@@ -33,6 +35,12 @@ async function startServer() {
     await db.initDb();
 
     app.listen(PORT, () => {
+        const telegramStatus = telegramConfig.isPollingEnabled
+            ? 'Long Polling aktif'
+            : telegramConfig.isConfigured
+                ? 'Notifikasi aktif (polling nonaktif)'
+                : 'Belum dikonfigurasi (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID kosong)';
+
         console.log(`=================================================`);
         console.log(`🚀 ${config.appName} (EJS MVC & AI Gemini) berjalan di: http://localhost:${PORT}`);
         console.log(`💾 Status Database     : ${db.isConnected ? 'PostgreSQL Terhubung' : 'Data Store Aktif'}`);
@@ -41,7 +49,12 @@ async function startServer() {
         console.log(`📡 Endpoint API Chat   : http://localhost:${PORT}/api/chat (POST)`);
         console.log(`📡 Endpoint API Status : http://localhost:${PORT}/api/status`);
         console.log(`💻 Endpoint API Produk : http://localhost:${PORT}/api/produk (GET, POST)`);
+        console.log(`📨 Status Telegram Bot : ${telegramStatus}`);
         console.log(`=================================================`);
+
+        if (telegramConfig.isPollingEnabled) {
+            telegramBot.startPolling();
+        }
     });
 }
 
@@ -50,6 +63,13 @@ async function startServer() {
 // agar tidak membuka port atau koneksi database selama pengujian.
 if (process.env.NODE_ENV !== 'test') {
     startServer();
+
+    const shutdown = () => {
+        telegramBot.stopPolling();
+        process.exit(0);
+    };
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
 }
 
 module.exports = app;
