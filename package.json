@@ -11,7 +11,8 @@
     "test:integration": "vitest run tests/integration",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:legacy": "node tests/crud.test.js"
+    "test:legacy": "node tests/crud.test.js",
+    "test:telegram-simulation": "node tests/telegram-simulation.js"
   },
   "dependencies": {
     "ejs": "^7.0.2",
