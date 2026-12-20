@@ -22,3 +22,32 @@ Test AI dalam konteks
 <img width="959" height="472" alt="image" src="https://github.com/user-attachments/assets/9a765042-77cd-4673-951a-59b75e166d14" />
 test AI di luar konteks judul
 <img width="959" height="502" alt="image" src="https://github.com/user-attachments/assets/ee7bc47e-f977-40b6-ab74-bb22644ad90b" />
+
+## Integrasi Telegram Bot (Week 14)
+
+Stalin Store terintegrasi dengan Telegram Bot melalui backend Express:
+
+- **Notifikasi otomatis** dikirim setelah proses bisnis berhasil: pasang iklan baru (`POST /jual`, `POST /api/produk`), perubahan status stok, dan registrasi pengguna baru.
+- **Bot command** melalui long polling: `/start`, `/help`, `/stok [kata kunci]`, dan `/ringkasan`. Command `/stok` dan `/ringkasan` mengambil data langsung dari database/aplikasi dan hanya dapat digunakan oleh admin (`TELEGRAM_CHAT_ID` atau `TELEGRAM_ADMIN_CHAT_IDS`).
+
+### Konfigurasi
+
+Salin `.env.example` ke `.env`, lalu isi kredensial bot (jangan commit `.env`):
+
+```env
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_CHAT_ID=your_chat_id
+TELEGRAM_ADMIN_CHAT_IDS=
+TELEGRAM_POLLING_ENABLED=true
+```
+
+Jalankan aplikasi dengan `npm start`. Bot akan otomatis memulai long polling bila token dikonfigurasi.
+
+### Pengujian
+
+```bash
+npm test
+npm run test:telegram-simulation
+```
+
+Dokumentasi lengkap implementasi dan hasil pengujian ada di [`tugas/week14-tugas.md`](tugas/week14-tugas.md).

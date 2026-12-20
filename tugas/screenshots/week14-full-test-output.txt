@@ -1,0 +1,210 @@
+
+> stalin-store-crud@1.0.0 test
+> vitest run --reporter=dot
+
+
+ RUN  v5.1.2 D:/Semester5/PAW/PAW-Project-StalinStore
+
+stdout | tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > startPolling mengembalikan null saat token belum dikonfigurasi
+[TELEGRAM] Polling tidak dijalankan: TELEGRAM_BOT_TOKEN belum dikonfigurasi.
+
+stdout | tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > startPolling hanya membuat satu loop aktif untuk pemanggilan berulang
+[TELEGRAM] Polling sudah aktif; permintaan kedua diabaikan agar hanya ada satu loop.
+[TELEGRAM] Terhubung sebagai @stalin_test_bot. Long polling dimulai (timeout 25 detik).
+
+┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖stdout | tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > polling berhenti saat Telegram mengembalikan konflik 409
+[TELEGRAM] Terhubung sebagai @stalin_test_bot. Long polling dimulai (timeout 25 detik).
+
+┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > GET /login merender halaman login
+[2026-12-20T12:25:29.705Z] GET /login - 200
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > GET /api/status mengembalikan status server dan database
+[2026-12-20T12:25:29.736Z] GET /api/status - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > GET /jual tanpa login dialihkan ke halaman login
+[2026-12-20T12:25:29.747Z] GET /jual - 302
+
+stdout | tests/integration/chat.test.js > Integration: AI Assistant Chat > POST /api/chat menolak pesan kosong dengan 400
+[2026-12-20T12:25:29.752Z] POST /api/chat - 400
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > GET /api/produk mengembalikan daftar produk dari data store
+[2026-12-20T12:25:29.761Z] GET /api/produk - 200
+
+┬╖stdout | tests/integration/products.test.js > Integration: REST API Produk > GET /api/produk/:id mengembalikan detail produk yang ada
+[2026-12-20T12:25:29.772Z] GET /api/produk/1 - 200
+
+stdout | tests/integration/chat.test.js > Integration: AI Assistant Chat > POST /api/chat menolak pesan lebih dari 500 karakter
+[2026-12-20T12:25:29.778Z] POST /api/chat - 400
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > GET /api/produk/:id mengembalikan 404 untuk produk tidak ditemukan
+[2026-12-20T12:25:29.781Z] GET /api/produk/999999 - 404
+
+stdout | tests/integration/chat.test.js > Integration: AI Assistant Chat > POST /api/chat memblokir prompt injection dan tetap memberi respons aman
+[2026-12-20T12:25:29.786Z] POST /api/chat - 200
+
+stdout | tests/integration/chat.test.js > Integration: AI Assistant Chat > POST /api/chat menolak pertanyaan di luar konteks toko hardware
+[2026-12-20T12:25:29.795Z] POST /api/chat - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > POST /login dengan password salah menampilkan error
+[2026-12-20T12:25:29.800Z] POST /login - 200
+
+┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur login sukses -> akses profil -> logout -> profil terlindungi
+[2026-12-20T12:25:29.814Z] POST /login - 302
+
+┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > POST /api/produk mengirim notifikasi Telegram setelah produk tersimpan
+[2026-12-20T12:25:29.787Z] POST /api/produk - 201
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > POST /api/produk menolak payload invalid dengan 400
+[2026-12-20T12:25:29.832Z] POST /api/produk - 400
+
+┬╖┬╖┬╖┬╖stdout | tests/integration/chat.test.js > Integration: AI Assistant Chat > POST /api/chat menjawab pertanyaan laptop dari katalog (fallback engine)
+[2026-12-20T12:25:29.805Z] POST /api/chat - 200
+
+stdout | tests/integration/chat.test.js > Integration: AI Assistant Chat > POST /api/chat memberikan panduan rakit PC sesuai budget
+[2026-12-20T12:25:29.855Z] POST /api/chat - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > POST /api/produk mengirim notifikasi Telegram setelah produk tersimpan
+[2026-12-20T12:25:29.859Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/chat.test.js > Integration: AI Assistant Chat > POST /api/chat menolak tawar-menawar harga (non-goal PRD)
+[2026-12-20T12:25:29.863Z] POST /api/chat - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur login sukses -> akses profil -> logout -> profil terlindungi
+[2026-12-20T12:25:29.824Z] GET /profile - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > validasi gagal (400) tidak mengirim notifikasi Telegram
+[2026-12-20T12:25:29.875Z] POST /api/produk - 400
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur login sukses -> akses profil -> logout -> profil terlindungi
+[2026-12-20T12:25:29.881Z] GET /jual - 200
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > POST /api/produk menyimpan produk baru dengan 201
+[2026-12-20T12:25:29.850Z] POST /api/produk - 201
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur login sukses -> akses profil -> logout -> profil terlindungi
+[2026-12-20T12:25:29.891Z] GET /logout - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi
+[2026-12-20T12:25:29.890Z] POST /login - 302
+
+stdout | tests/integration/chat.test.js > Integration: AI Assistant Chat > GET /chat merender antarmuka AI Assistant versi mobile web
+[2026-12-20T12:25:29.870Z] GET /chat - 200
+
+┬╖┬╖┬╖┬╖┬╖┬╖┬╖stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur login sukses -> akses profil -> logout -> profil terlindungi
+[2026-12-20T12:25:29.898Z] GET /profile - 302
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > PUT /api/produk/:id memperbarui data produk yang tersimpan
+[2026-12-20T12:25:29.900Z] PUT /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi
+[2026-12-20T12:25:29.905Z] POST /jual - 302
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > PUT /api/produk/:id memperbarui data produk yang tersimpan
+[2026-12-20T12:25:29.908Z] GET /api/produk/9 - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > POST /register membuat akun baru dan mengarahkan ke profil
+[2026-12-20T12:25:29.909Z] POST /register - 302
+
+┬╖┬╖stdout | tests/integration/products.test.js > Integration: REST API Produk > PUT /api/produk/:id mengembalikan 404 untuk ID yang tidak ada
+[2026-12-20T12:25:29.921Z] PUT /api/produk/999999 - 404
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > DELETE /api/produk/:id menghapus produk hingga tidak dapat diakses
+[2026-12-20T12:25:29.934Z] POST /api/produk - 201
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > POST /register membuat akun baru dan mengarahkan ke profil
+[2026-12-20T12:25:29.930Z] GET /profile - 200
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > DELETE /api/produk/:id menghapus produk hingga tidak dapat diakses
+[2026-12-20T12:25:29.942Z] DELETE /api/produk/10 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi
+[2026-12-20T12:25:29.915Z] GET /produk/9 - 200
+
+┬╖┬╖┬╖┬╖┬╖┬╖stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > POST /register menolak email yang sudah terdaftar
+[2026-12-20T12:25:29.945Z] POST /register - 200
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > DELETE /api/produk/:id menghapus produk hingga tidak dapat diakses
+[2026-12-20T12:25:29.951Z] GET /api/produk/10 - 404
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi
+[2026-12-20T12:25:29.954Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:29.957Z] POST /login - 302
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk > DELETE /api/produk/:id mengembalikan 404 untuk ID yang tidak ada
+[2026-12-20T12:25:29.958Z] DELETE /api/produk/999999 - 404
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:29.964Z] POST /api/produk - 201
+
+stdout | tests/integration/products.test.js > Integration: REST API Produk
+[2026-12-20T12:25:29.967Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:29.966Z] POST /jual - 302
+
+┬╖┬╖stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:29.974Z] POST /login - 302
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:29.975Z] GET /produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:29.982Z] POST /produk/9/toggle-stok - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:29.990Z] GET /api/produk/9 - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:29.990Z] POST /produk/9/edit - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:29.996Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:30.000Z] GET /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > registrasi akun mengirim notifikasi tanpa menyertakan password
+[2026-12-20T12:25:30.003Z] POST /register - 302
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:30.011Z] POST /produk/9/toggle-stok - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > kegagalan jaringan Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:30.018Z] POST /api/produk - 201
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:30.020Z] GET /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > kegagalan jaringan Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:30.026Z] GET /api/produk/9 - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:30.027Z] POST /produk/9/delete - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > kegagalan jaringan Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:30.032Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/auth.test.js > Integration: Autentikasi & CRUD Web > alur CRUD web: create -> detail -> update -> toggle stok -> delete
+[2026-12-20T12:25:30.033Z] GET /api/produk/9 - 404
+
+┬╖┬╖┬╖stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > error HTTP 500 dari Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:30.041Z] POST /api/produk - 201
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > error HTTP 500 dari Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:30.048Z] GET /api/produk/9 - 200
+
+┬╖┬╖┬╖┬╖stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > error HTTP 500 dari Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:30.057Z] DELETE /api/produk/9 - 200
+
+┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖
+
+ Test Files  16 passed (16)
+      Tests  181 passed (181)
+   Start at  19:25:28
+   Duration  2.05s (import 61%, tests 27%, worker 8%, setup 3%, transform 3%)
+
+    Isolate  16 workers spawned ┬╖ ~364ms startup each (spawn + environment, per file)
+             at least ~468ms faster with isolate: false ΓÇö reuses workers across files instead of one per file
+

@@ -1,0 +1,116 @@
+
+ RUN  v5.1.2 D:/Semester5/PAW/PAW-Project-StalinStore
+
+ Γ£ô tests/unit/config/telegramConfig.test.js > config/telegram > bernilai belum terkonfigurasi saat token/chat ID kosong 6ms
+ Γ£ô tests/unit/config/telegramConfig.test.js > config/telegram > menolak token/chat ID placeholder dari .env.example 2ms
+ Γ£ô tests/unit/config/telegramConfig.test.js > config/telegram > bernilai terkonfigurasi untuk token dan chat ID valid 1ms
+ Γ£ô tests/unit/config/telegramConfig.test.js > config/telegram > mendukung admin tambahan dipisah koma dan menolak chat lain 2ms
+ Γ£ô tests/unit/config/telegramConfig.test.js > config/telegram > menghormati override TELEGRAM_API_BASE dan TELEGRAM_POLLING_ENABLED 1ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > notifyAdmin melewati pengiriman saat konfigurasi kosong tanpa memanggil fetch 8ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > sendMessage memanggil endpoint sendMessage dengan chat_id dan teks yang benar 4ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > notifyAdmin mengembalikan ok:true saat Telegram merespons sukses 2ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > notifyAdmin menangkap kegagalan jaringan dan tidak melempar error 2ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > notifyAdmin menangani respons HTTP error dari Telegram API 1ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > getUpdates mengirim offset, timeout long polling, dan allowed_updates message 3ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > getMe memanggil endpoint getMe 1ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > chunkText memecah pesan panjang per baris tanpa melebihi batas 1ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > sanitizeError menghapus token dari pesan error 1ms
+ Γ£ô tests/unit/services/telegramService.test.js > services/telegram.service > config expose isConfigured true saat env lengkap 1ms
+stdout | tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > startPolling mengembalikan null saat token belum dikonfigurasi
+[TELEGRAM] Polling tidak dijalankan: TELEGRAM_BOT_TOKEN belum dikonfigurasi.
+
+stdout | tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > startPolling hanya membuat satu loop aktif untuk pemanggilan berulang
+[TELEGRAM] Polling sudah aktif; permintaan kedua diabaikan agar hanya ada satu loop.
+[TELEGRAM] Terhubung sebagai @stalin_test_bot. Long polling dimulai (timeout 25 detik).
+
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > parseCommand > mengurai command dengan argumen dan username bot 6ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /start dan /help > /start menampilkan panduan dan status admin untuk admin 2ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /start dan /help > /help untuk pengguna umum menampilkan status PENGGUNA UMUM 1ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /start dan /help > pesan teks non-command diarahkan ke /start 1ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /start dan /help > pesan tanpa teks diabaikan 1ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /stok > admin mendapat daftar stok dari data produkModel 30ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /stok > /stok dengan kata kunci memfilter data lewat produkModel.getAll 1ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /stok > non-admin ditolak dan tidak mengambil data aplikasi 1ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /stok > memberi pesan aman saat pengambilan data gagal 1ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /stok > menangani katalog kosong 1ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /ringkasan > admin mendapat ringkasan katalog dari data aplikasi 2ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command /ringkasan > non-admin ditolak untuk /ringkasan 0ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command tidak dikenal & handleUpdate > command tidak dikenal dibalas panduan /start 0ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command tidak dikenal & handleUpdate > handleUpdate meneruskan update.message ke handler 0ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > command tidak dikenal & handleUpdate > handleUpdate mengabaikan update tanpa message 0ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > startPolling mengembalikan null saat token belum dikonfigurasi 2ms
+stdout | tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > polling berhenti saat Telegram mengembalikan konflik 409
+[TELEGRAM] Terhubung sebagai @stalin_test_bot. Long polling dimulai (timeout 25 detik).
+
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > startPolling hanya membuat satu loop aktif untuk pemanggilan berulang 66ms
+ Γ£ô tests/unit/services/telegramBot.test.js > services/telegramBot > long polling > polling berhenti saat Telegram mengembalikan konflik 409 1ms
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > POST /api/produk mengirim notifikasi Telegram setelah produk tersimpan
+[2026-12-20T12:25:27.105Z] POST /api/produk - 201
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > POST /api/produk mengirim notifikasi Telegram setelah produk tersimpan
+[2026-12-20T12:25:27.154Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > validasi gagal (400) tidak mengirim notifikasi Telegram
+[2026-12-20T12:25:27.163Z] POST /api/produk - 400
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi
+[2026-12-20T12:25:27.173Z] POST /login - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi
+[2026-12-20T12:25:27.181Z] POST /jual - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi
+[2026-12-20T12:25:27.190Z] GET /produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi
+[2026-12-20T12:25:27.207Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:27.213Z] POST /api/produk - 201
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:27.219Z] POST /login - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:27.224Z] POST /produk/9/toggle-stok - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:27.229Z] GET /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru
+[2026-12-20T12:25:27.233Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > registrasi akun mengirim notifikasi tanpa menyertakan password
+[2026-12-20T12:25:27.237Z] POST /register - 302
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > kegagalan jaringan Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:27.243Z] POST /api/produk - 201
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > kegagalan jaringan Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:27.247Z] GET /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > kegagalan jaringan Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:27.251Z] DELETE /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > error HTTP 500 dari Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:27.255Z] POST /api/produk - 201
+
+ Γ£ô tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > POST /api/produk mengirim notifikasi Telegram setelah produk tersimpan 103ms
+ Γ£ô tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > validasi gagal (400) tidak mengirim notifikasi Telegram 8ms
+ Γ£ô tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > proses bisnis web /jual tetap berhasil dan mengirim notifikasi 43ms
+ Γ£ô tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > toggle stok mengirim notifikasi status terbaru 25ms
+ Γ£ô tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > registrasi akun mengirim notifikasi tanpa menyertakan password 6ms
+ Γ£ô tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > kegagalan jaringan Telegram tidak menggagalkan proses bisnis 12ms
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > error HTTP 500 dari Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:27.260Z] GET /api/produk/9 - 200
+
+stdout | tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > error HTTP 500 dari Telegram tidak menggagalkan proses bisnis
+[2026-12-20T12:25:27.264Z] DELETE /api/produk/9 - 200
+
+ Γ£ô tests/integration/telegram.test.js > Integration: Notifikasi Telegram pada proses bisnis > error HTTP 500 dari Telegram tidak menggagalkan proses bisnis 13ms
+
+ Test Files  4 passed (4)
+      Tests  40 passed (40)
+   Start at  19:25:26
+   Duration  1.12s (import 53%, tests 31%, worker 8%, transform 4%, setup 4%)
+

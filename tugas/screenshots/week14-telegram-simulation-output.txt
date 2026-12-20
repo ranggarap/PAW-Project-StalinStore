@@ -1,0 +1,149 @@
+================================================================================
+ SIMULASI INTEGRASI TELEGRAM BOT — STALIN STORE (PAW WEEK 14)
+================================================================================
+ Waktu simulasi      : 2026-12-20T12:24:46.253Z
+ Mode                : Aplikasi Express nyata + mock Telegram Bot API lokal
+ Bot API tiruan      : http://127.0.0.1:29233
+ Token               : 123456789:SIMULATED-WEEK14-TOKEN (token SIMULASI, bukan token asli)
+ Bot                 : @stalin_store_test_bot
+ Admin chat ID       : 100001 (admin), 200002 (admin tambahan)
+ Non-admin chat ID   : 999999
+ Panggilan Bot API   : getMe=1, getUpdates=7, sendMessage=8
+================================================================================
+
+
+--- BAGIAN 1 — NOTIFIKASI OTOMATIS DARI PROSES BISNIS WEB ---
+
+[19.24.45] WEB           | POST /login (akun admin user@stalinstore.com) — memproses login...
+[19.24.45] WEB           | POST /login -> HTTP 302, redirect /profile
+[19.24.45] WEB           | POST /jual — memasang iklan "Keyboard Mechanical Simulasi Telegram Week14" (Rp 875.000)...
+[19.24.45] BOT -> 100001 | sendMessage:
+    IKLAN BARU DIPASANG
+    
+    ID Produk   : #9
+    Nama Produk : Keyboard Mechanical Simulasi Telegram Week14
+    Kategori    : Aksesoris Gaming
+    Harga       : Rp 875.000
+    Kondisi     : Baru
+    Lokasi      : Sleman, D.I. Yogyakarta
+    Penjual     : Budi Hartono
+    Status Stok : TERSEDIA
+    
+    Status Proses : Berhasil disimpan ke aplikasi
+    Waktu         : 20 Des 2026, 19.24
+
+[19.24.45] WEB           | POST /jual -> HTTP 302, redirect /produk/9 (produk tersimpan dengan ID #9)
+[19.24.45] WEB           | GET /api/produk/9 -> HTTP 200 (data produk terbaca dari aplikasi)
+
+--- BAGIAN 2 — BOT COMMAND MELALUI LONG POLLING (DATA DARI BACKEND) ---
+
+[19.24.45] SIM -> BOT    | Update masuk (chat 100001): /start
+[19.24.45] BOT -> 100001 | sendMessage:
+    Bot Resmi Stalin Store
+    
+    Halo! Bot ini terhubung langsung dengan aplikasi web Stalin Store untuk mengirim notifikasi proses bisnis dan melayani pengecekan data katalog.
+    
+    Daftar perintah:
+    /start - Tampilkan panduan dan daftar perintah
+    /help - Alias dari /start
+    /stok [kata kunci] - Cek ketersediaan stok produk (khusus admin)
+    /ringkasan - Ringkasan katalog dan nilai inventaris (khusus admin)
+    
+    Chat ID Anda : 100001
+    Status akses : ADMIN
+
+[19.24.45] SIM -> BOT    | Update masuk (chat 100001): /stok
+[19.24.45] BOT -> 100001 | sendMessage:
+    CEK STOK PRODUK STALIN STORE
+    Kata kunci : (semua produk)
+    Total ditemukan : 9 produk
+    Tersedia        : 7 produk
+    Habis / Terjual : 2 produk
+    
+    TERSEDIA (7):
+    1. [ID #9] Keyboard Mechanical Simulasi Telegram Week14
+       Rp 875.000 | Aksesoris Gaming | Baru | Sleman, D.I. Yogyakarta
+    2. [ID #1] Laptop ASUS ROG Strix SCAR 15 Core i9 RTX 3070Ti
+       Rp 21.500.000 | Laptop | Bekas | Sleman, D.I. Yogyakarta
+    3. [ID #2] VGA Card NVIDIA GeForce RTX 4070 Ti Super 16GB GDDR6X
+       Rp 14.850.000 | Komponen PC | Baru | Depok, Sleman
+    4. [ID #4] RAM Corsair Vengeance RGB PRO 32GB (2x16GB) DDR4 3600MHz
+       Rp 1.450.000 | Komponen PC | Bekas | Bantul, D.I. Yogyakarta
+    5. [ID #5] Monitor Gaming Xiaomi Curved 34 Inch WQHD 144Hz FreeSync
+       Rp 4.650.000 | Monitor | Baru | Sleman, D.I. Yogyakarta
+    6. [ID #6] Keyboard Mechanical Keychron K2 Wireless RGB Gateron Brown
+       Rp 1.100.000 | Aksesoris Gaming | Bekas | Kota Yogyakarta
+    7. [ID #7] Processor AMD Ryzen 7 7800X3D Box Garansi Resmi
+       Rp 6.450.000 | Komponen PC | Baru | Mlati, Sleman
+    
+    HABIS / TERJUAL (2):
+    1. [ID #3] PC Gaming Fullset Core i5 Gen 12 + RTX 3060 12GB Siap Libas Game
+       Rp 11.200.000 | Komputer | Bekas | Kota Yogyakarta
+    2. [ID #8] Mouse Gaming Wireless Logitech G Pro X Superlight White
+       Rp 1.250.000 | Aksesoris Gaming | Bekas | Sleman, D.I. Yogyakarta
+    
+    Diambil dari data aplikasi Stalin Store pada 20 Des 2026, 19.24
+
+[19.24.45] SIM -> BOT    | Update masuk (chat 100001): /stok laptop
+[19.24.45] BOT -> 100001 | sendMessage:
+    CEK STOK PRODUK STALIN STORE
+    Kata kunci : "laptop"
+    Total ditemukan : 1 produk
+    Tersedia        : 1 produk
+    Habis / Terjual : 0 produk
+    
+    TERSEDIA (1):
+    1. [ID #1] Laptop ASUS ROG Strix SCAR 15 Core i9 RTX 3070Ti
+       Rp 21.500.000 | Laptop | Bekas | Sleman, D.I. Yogyakarta
+    
+    HABIS / TERJUAL (0):
+    - Semua produk tersedia
+    
+    Diambil dari data aplikasi Stalin Store pada 20 Des 2026, 19.24
+
+[19.24.45] SIM -> BOT    | Update masuk (chat 100001): /ringkasan
+[19.24.45] BOT -> 100001 | sendMessage:
+    RINGKASAN KATALOG STALIN STORE
+    
+    Total produk          : 9
+    Tersedia              : 7
+    Habis / Terjual       : 2
+    Total nilai katalog   : Rp 63.325.000
+    Nilai stok tersedia   : Rp 50.875.000
+    Rata-rata harga       : Rp 7.036.111
+    
+    Sebaran per kategori:
+    - Aksesoris Gaming: 3 produk (2 tersedia)
+    - Laptop: 1 produk (1 tersedia)
+    - Komponen PC: 3 produk (3 tersedia)
+    - Komputer: 1 produk (0 tersedia)
+    - Monitor: 1 produk (1 tersedia)
+    
+    Diambil dari data aplikasi Stalin Store pada 20 Des 2026, 19.24
+
+[19.24.45] SIM -> BOT    | Update masuk (chat 999999): /stok
+[19.24.45] BOT -> 999999 | sendMessage:
+    Akses ditolak.
+    
+    Perintah /stok hanya dapat digunakan oleh admin yang terdaftar.
+    Hubungi admin Stalin Store untuk mendapatkan izin akses.
+
+[19.24.46] SIM -> BOT    | Update masuk (chat 100001): /tidakada
+[19.24.46] BOT -> 100001 | sendMessage:
+    Perintah /tidakada tidak dikenal.
+    Gunakan /start atau /help untuk melihat daftar perintah yang tersedia.
+
+
+--- BAGIAN 3 — KETAHANAN SAAT PENGIRIMAN NOTIFIKASI GAGAL (HTTP 500) ---
+
+[19.24.46] WEB           | POST /api/produk — Telegram disimulasikan gagal (HTTP 500) saat notifikasi dikirim...
+[19.24.46] BOT API       | sendMessage ke chat 100001 GAGAL (HTTP 500 disimulasikan)
+[19.24.46] WEB           | POST /api/produk -> HTTP 201 (tetap berhasil meski Telegram gagal), ID #10
+[19.24.46] WEB           | GET /api/produk/10 -> HTTP 200 (produk tersimpan & dapat diakses)
+[19.24.46] WEB           | Pembersihan: DELETE /api/produk/9, /api/produk/10
+
+================================================================================
+ LOG APLIKASI (baris relevan Telegram)
+================================================================================
+[TELEGRAM] Terhubung sebagai @stalin_store_test_bot. Long polling dimulai (timeout 1 detik).
+[TELEGRAM] Gagal mengirim notifikasi admin: Telegram API sendMessage gagal: Simulated Telegram outage
