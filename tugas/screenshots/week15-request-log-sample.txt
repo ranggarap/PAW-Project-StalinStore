@@ -1,0 +1,5 @@
+{"timestamp":"2026-12-27T14:36:12.974Z","request_id":"req-e819951cb319","method":"GET","path":"/","status":200,"response_time_ms":7.47}
+{"timestamp":"2026-12-27T14:36:12.982Z","request_id":"req-1fcc35b04d8d","method":"GET","path":"/","status":200,"response_time_ms":6.74}
+{"timestamp":"2026-12-27T14:36:12.989Z","request_id":"req-65ded8cc0b41","method":"GET","path":"/","status":200,"response_time_ms":6.76}
+{"timestamp":"2026-12-27T14:36:12.997Z","request_id":"req-6c46aab4e0be","method":"GET","path":"/","status":200,"response_time_ms":6.76}
+{"timestamp":"2026-12-27T14:36:18.696Z","request_id":"req-28dd3cbdba48","method":"GET","path":"/api/metrics","status":200,"response_time_ms":2.17}

@@ -13,6 +13,7 @@
     "test:coverage": "vitest run --coverage",
     "test:legacy": "node tests/crud.test.js",
     "test:e2e": "node scripts/e2eSmoke.js",
+    "test:load": "node scripts/loadTest.js",
     "test:telegram-simulation": "node tests/telegram-simulation.js"
   },
   "dependencies": {

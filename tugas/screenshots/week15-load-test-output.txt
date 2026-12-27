@@ -1,0 +1,19 @@
+=== Stalin Store Load Test ===
+Target       : http://localhost:4000
+Requests/ep  : 200
+Concurrency  : 20
+Timeout      : 5000 ms
+Endpoints    : /health, /
+
+Menjalankan 200 request ke /health ... selesai
+
+Menjalankan 200 request ke / ... selesai
+
+| Endpoint | p50 | p95 | p99 | RPS | HTTP Status |
+|---|---|---|---|---|---|
+| /health | 28.78 ms | 40.62 ms | 47.87 ms | 564.27 | 200: 200 |
+| / | 157.27 ms | 195.61 ms | 198.32 ms | 122.37 | 200: 200 |
+
+Rekap per endpoint:
+- /health: requests=200, sukses=200, gagal=0, durasi=0.35s, error=-
+- /: requests=200, sukses=200, gagal=0, durasi=1.63s, error=-

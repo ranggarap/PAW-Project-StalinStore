@@ -1,0 +1,13 @@
+
+> stalin-store-crud@1.0.0 test:e2e
+> node scripts/e2eSmoke.js
+
+PASS | GET /health | status=200
+PASS | GET / (halaman utama) | status=200
+PASS | GET /api/produk | status=200 total=8
+PASS | GET /api/produk/999999 (gagal 404) | status=404
+PASS | GET /jual tanpa login (redirect) | status=302
+PASS | POST /api/chat pesan kosong (gagal 400) | status=400
+PASS | POST /api/chat pertanyaan valid (sukses 200) | status=200
+
+SEMUA SKENARIO E2E LULUS
