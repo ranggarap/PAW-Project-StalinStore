@@ -2,7 +2,7 @@ const produkModel = require('../models/produkModel');
 const config = require('../config/appConfig');
 const db = require('../config/database');
 const { formatRupiah, formatDate } = require('../utils/formatter');
-const { validateProdukInput, parseHarga, sanitizeText, stripHtmlTags } = require('../utils/validator');
+const { validateProdukInput } = require('../utils/validator');
 const telegramNotification = require('../services/telegramNotification.service');
 
 // ==========================================

@@ -1,3 +1,6 @@
+// Muat environment variable (.env) paling awal sebelum modul lain membaca process.env
+require('./config/env');
+
 const express = require('express');
 const path = require('path');
 const config = require('./config/appConfig');
@@ -6,11 +9,15 @@ const geminiConfig = require('./config/gemini');
 const telegramConfig = require('./config/telegram');
 const telegramBot = require('./services/telegramBot.service');
 const logger = require('./middlewares/logger');
+const { notFound, errorHandler } = require('./middlewares/errorHandler');
 const { sessionMiddleware } = require('./middlewares/auth');
-const routes = require('./routes'); 
+const routes = require('./routes');
 
 const app = express();
 const PORT = config.port;
+
+// Sembunyikan header X-Powered-By sebagai langkah keamanan dasar
+app.disable('x-powered-by');
 
 // Konfigurasi View Engine (EJS)
 app.set('view engine', 'ejs');
@@ -23,11 +30,16 @@ app.use(express.urlencoded({ extended: true }));
 // Pasang Session & Auth Middleware
 app.use(sessionMiddleware);
 
-// Pasang Custom Middleware Logger (Mencatat Method, Path, Status, Timestamp)
+// Pasang Custom Middleware Logger + Request ID + Metrics
+// (Mencatat method, path, status, durasi, request_id dalam format JSON)
 app.use(logger);
 
-// Hubungkan Seluruh Rute Aplikasi (Frontend Web, REST API CRUD, & AI Assistant)
+// Hubungkan Seluruh Rute Aplikasi (Frontend Web, REST API CRUD, Monitoring, & AI Assistant)
 app.use('/', routes);
+
+// Penanganan 404 dan error global
+app.use(notFound);
+app.use(errorHandler);
 
 // Inisialisasi Koneksi Database dan Jalankan Server
 async function startServer() {

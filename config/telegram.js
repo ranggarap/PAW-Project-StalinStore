@@ -1,19 +1,5 @@
-const path = require('path');
-const fs = require('fs');
-
-// Muat environment variables dari file .env (jika ada)
-const envPath = path.join(__dirname, '..', '.env');
-if (fs.existsSync(envPath)) {
-    if (process.loadEnvFile) {
-        try {
-            process.loadEnvFile(envPath);
-        } catch (e) {}
-    } else {
-        try {
-            require('dotenv').config({ path: envPath });
-        } catch (e) {}
-    }
-}
+// Muat environment variables dari .env melalui modul terpusat
+require('./env');
 
 function isPlaceholder(value) {
     if (!value) return true;

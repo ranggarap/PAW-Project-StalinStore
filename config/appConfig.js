@@ -1,7 +1,15 @@
+// Pastikan .env sudah dimuat sebelum membaca process.env
+require('./env');
+
+/**
+ * Konfigurasi aplikasi terpusat.
+ * Nilai sensitif dibaca dari environment variable dengan fallback aman untuk
+ * lingkungan pengembangan lokal.
+ */
 module.exports = {
-    port: process.env.PORT || 5173,
+    port: Number(process.env.PORT) || 5173,
     appName: "Stalin Store",
-    secretKey: "stalin-store-secure-session-key",
+    secretKey: process.env.SESSION_SECRET || "stalin-store-secure-session-key",
     categories: [
         "Semua Kategori",
         "Laptop",

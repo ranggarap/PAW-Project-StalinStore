@@ -1,22 +1,7 @@
 const { Pool } = require('pg');
-const path = require('path');
-const fs = require('fs');
 
-// Muat environment variables dari file .env
-const envPath = path.join(__dirname, '..', '.env');
-if (fs.existsSync(envPath)) {
-    if (process.loadEnvFile) {
-        try {
-            process.loadEnvFile(envPath);
-        } catch (e) {
-            // Abaikan jika error internal parsing
-        }
-    } else {
-        try {
-            require('dotenv').config({ path: envPath });
-        } catch (e) {}
-    }
-}
+// Muat environment variables dari .env melalui modul terpusat
+require('./env');
 
 // Konfigurasi koneksi database PostgreSQL terpusat
 const dbConfig = {

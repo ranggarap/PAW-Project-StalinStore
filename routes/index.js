@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const mainController = require('../controllers/mainController');
 const authController = require('../controllers/authController');
+const healthController = require('../controllers/healthController');
 const { requireAuth } = require('../middlewares/auth');
 const chatRoutes = require('./chat.routes');
 
@@ -53,7 +54,14 @@ router.put('/api/produk/:id', mainController.updateProdukAPI);
 router.delete('/api/produk/:id', mainController.deleteProdukAPI);
 
 // ==========================================
-// 5. ROUTE AI ASSISTANT GOOGLE GEMINI (WEEK 10 / PRD)
+// 5. ROUTE MONITORING & METRIK (WEEK 15)
+// ==========================================
+router.get('/health', healthController.getHealth);
+router.get('/ready', healthController.getReady);
+router.get('/api/metrics', healthController.getMetrics);
+
+// ==========================================
+// 6. ROUTE AI ASSISTANT GOOGLE GEMINI (WEEK 10 / PRD)
 // ==========================================
 router.use('/', chatRoutes);
 
