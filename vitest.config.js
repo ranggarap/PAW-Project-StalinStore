@@ -29,13 +29,10 @@ module.exports = defineConfig({
                 'config/appConfig.js',
                 'config/gemini.js'
             ],
-            // "authController - Copy.js" adalah file cadangan lama yang tidak
-            // dipakai oleh route mana pun, sehingga tidak perlu dihitung.
             exclude: [
                 'tests/**',
                 'coverage/**',
-                'node_modules/**',
-                'controllers/**/*Copy*.js'
+                'node_modules/**'
             ]
         }
     }

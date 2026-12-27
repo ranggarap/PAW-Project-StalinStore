@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { formatUserRow } = require('../utils/formatter');
 
 // Memory Data Store sebagai cadangan aman untuk User
 let localUsers = [
@@ -15,21 +16,7 @@ let localUsers = [
     }
 ];
 
-function formatUserRow(row) {
-    if (!row) return null;
-    return {
-        id: row.id,
-        nama: row.nama,
-        email: row.email,
-        password: row.password,
-        no_hp: row.no_hp || "0812-0000-0000",
-        lokasi: row.lokasi || "Sleman, D.I. Yogyakarta",
-        bio: row.bio || "Pengguna aktif marketplace Stalin Store.",
-        avatar: row.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(row.nama)}`,
-        bergabung: row.bergabung || "November 2026",
-        created_at: row.created_at
-    };
-}
+
 
 const userModel = {
     async findByEmail(email) {

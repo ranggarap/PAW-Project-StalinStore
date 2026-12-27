@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { formatProdukRow } = require('../utils/formatter');
 
 // Memory Data Store sebagai cadangan aman (seamless fallback bila DB server offline)
 let localStore = [
@@ -148,31 +149,6 @@ let localStore = [
     }
 ];
 
-// Helper pemformat baris SQL PostgreSQL menjadi objek produk
-function formatDbRow(row) {
-    if (!row) return null;
-    return {
-        id: row.id,
-        nama: row.nama,
-        kategori: row.kategori,
-        harga: Number(row.harga),
-        stok: Boolean(row.stok),
-        gambar: row.gambar || "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=600&q=80",
-        lokasi: row.lokasi || "Sleman, D.I. Yogyakarta",
-        waktu_post: row.waktu_post || "Hari ini",
-        kondisi: row.kondisi || "Bekas",
-        deskripsi: row.deskripsi || "Kondisi hardware terawat dan siap pakai.",
-        penjual: {
-            id: row.penjual_id || 1,
-            nama: row.penjual_nama || "Budi Hartono",
-            no_hp: row.penjual_nohp || "0812-3456-7890",
-            lokasi: row.penjual_lokasi || row.lokasi || "Sleman, D.I. Yogyakarta"
-        },
-        created_at: row.created_at,
-        updated_at: row.updated_at
-    };
-}
-
 const produkModel = {
     /**
      * READ ALL: Mengambil seluruh data produk dari database dengan filter opsional
@@ -200,7 +176,7 @@ const produkModel = {
 
                 queryStr += ' ORDER BY id DESC';
                 const result = await db.query(queryStr, params);
-                return result.rows.map(formatDbRow);
+                return result.rows.map(formatProdukRow);
             } catch (err) {
                 console.error('[DATABASE ERROR in getAll]:', err.message);
             }
@@ -242,7 +218,7 @@ const produkModel = {
             try {
                 const result = await db.query('SELECT * FROM produk WHERE id = $1', [numId]);
                 if (result.rows.length > 0) {
-                    return formatDbRow(result.rows[0]);
+                    return formatProdukRow(result.rows[0]);
                 }
                 return null;
             } catch (err) {
@@ -288,7 +264,7 @@ const produkModel = {
                     penjual_id, penjual_nama, penjual_nohp, penjual_lokasi
                 ];
                 const result = await db.query(sql, params);
-                return formatDbRow(result.rows[0]);
+                return formatProdukRow(result.rows[0]);
             } catch (err) {
                 console.error('[DATABASE ERROR in create]:', err.message);
             }
@@ -348,7 +324,7 @@ const produkModel = {
                 const params = [nama, kategori, harga, stok, gambar, lokasi, kondisi, deskripsi, numId];
                 const result = await db.query(sql, params);
                 if (result.rows.length > 0) {
-                    return formatDbRow(result.rows[0]);
+                    return formatProdukRow(result.rows[0]);
                 }
                 return null;
             } catch (err) {
@@ -420,7 +396,7 @@ const produkModel = {
                 `;
                 const result = await db.query(sql, [numId]);
                 if (result.rows.length > 0) {
-                    return formatDbRow(result.rows[0]);
+                    return formatProdukRow(result.rows[0]);
                 }
                 return null;
             } catch (err) {
@@ -449,7 +425,7 @@ const produkModel = {
                     'SELECT * FROM produk WHERE penjual_id = $1 ORDER BY id DESC',
                     [numUserId]
                 );
-                return result.rows.map(formatDbRow);
+                return result.rows.map(formatProdukRow);
             } catch (err) {
                 console.error('[DATABASE ERROR in getByUserId]:', err.message);
             }

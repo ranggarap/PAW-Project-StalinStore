@@ -4,12 +4,18 @@ const { formatRupiah } = require('../utils/formatter');
 const { validateRegisterInput, validateProfileInput, sanitizeText } = require('../utils/validator');
 const telegramNotification = require('../services/telegramNotification.service');
 
-// Halaman Login
+// ==========================================
+// HALAMAN LOGIN
+// Menampilkan halaman login jika pengguna belum login
+// Jika sudah login, dialihkan ke halaman profil
+// ==========================================
 const getLoginPage = (req, res) => {
     if (req.session.user) {
         return res.redirect('/profile');
     }
+
     const redirectUrl = req.query.redirect || '/';
+
     res.render('login', {
         title: 'Login Akun - Stalin Store',
         redirectUrl,
@@ -17,13 +23,19 @@ const getLoginPage = (req, res) => {
     });
 };
 
-// Proses Login
+// ==========================================
+// PROSES LOGIN
+// Validasi input email dan password
+// Cek kredensial melalui userModel
+// Set session user dan redirect ke requested halaman
+// ==========================================
 const postLogin = async (req, res) => {
     try {
         const email = sanitizeText(req.body.email).toLowerCase();
         const password = String(req.body.password || '');
         const redirectUrl = req.body.redirectUrl || '/profile';
 
+        // Validasi: email dan password wajib diisi
         if (!email || !password) {
             return res.status(400).render('login', {
                 title: 'Login Akun - Stalin Store',
@@ -32,8 +44,10 @@ const postLogin = async (req, res) => {
             });
         }
 
+        // Cari user berdasarkan email (case-insensitive)
         const user = await userModel.findByEmail(email);
 
+        // Validasi: user tidak ditemukan atau password salah
         if (!user || user.password !== password) {
             return res.status(200).render('login', {
                 title: 'Login Akun - Stalin Store',
@@ -54,11 +68,13 @@ const postLogin = async (req, res) => {
             bergabung: user.bergabung
         };
 
+        // Set flash message sukses
         req.session.flash = {
             type: 'success',
             message: `Selamat datang kembali, ${user.nama}!`
         };
 
+        // Redirect ke halaman tujuan (atau default ke '/')
         res.redirect(redirectUrl);
     } catch (err) {
         console.error('Error postLogin:', err);
@@ -70,20 +86,30 @@ const postLogin = async (req, res) => {
     }
 };
 
-// Halaman Pendaftaran Akun
+// ==========================================
+// HALAMAN PENDAFTARAN AKUN
+// Menampilkan halaman pendaftaran jika pengguna belum login
+// ==========================================
 const getRegisterPage = (req, res) => {
     if (req.session.user) {
         return res.redirect('/profile');
     }
+
     res.render('register', {
         title: 'Daftar Akun Baru - Stalin Store',
         error: null
     });
 };
 
-// Proses Pendaftaran Akun
+// ==========================================
+// PROSES PENDAFTARAN AKUN
+// Validasi input menggunakan validator middleware
+// Cek email duplikat melalui userModel
+// Buat user baru, kirim notifikasi Telegram, otomatis login
+// ==========================================
 const postRegister = async (req, res) => {
     try {
+        // Validasi input registrasi
         const validation = validateRegisterInput(req.body);
         if (!validation.ok) {
             return res.status(400).render('register', {
@@ -94,6 +120,7 @@ const postRegister = async (req, res) => {
 
         const { nama, email, password, no_hp, lokasi } = validation.data;
 
+        // Cek apakah email sudah terdaftar
         const existingUser = await userModel.findByEmail(email);
         if (existingUser) {
             return res.status(200).render('register', {
@@ -102,6 +129,7 @@ const postRegister = async (req, res) => {
             });
         }
 
+        // Buat user baru
         const newUser = await userModel.createUser({
             nama,
             email,
@@ -110,10 +138,10 @@ const postRegister = async (req, res) => {
             lokasi
         });
 
-        // Notifikasi hanya dikirim setelah akun berhasil dibuat (tanpa menyertakan password).
+        // Kirim notifikasi Telegram tentang user baru (tanpa password)
         await telegramNotification.notifyNewUser(newUser);
 
-        // Otomatis login setelah daftar
+        // Otomatis login setelah pendaftaran
         req.session.user = newUser;
         req.session.flash = {
             type: 'success',
@@ -130,13 +158,21 @@ const postRegister = async (req, res) => {
     }
 };
 
-// Proses Logout
+// ==========================================
+// PROSES LOGOUT
+// Hancurkan session user dan redirect ke halaman utama
+// ==========================================
 const getLogout = (req, res) => {
     req.session.destroy();
     res.redirect('/');
 };
 
-// Halaman Profil Akun Saya
+// ==========================================
+// HALAMAN PROFIL AKUN SAYA
+// Mengambil data user dari session
+// Ambil produk yang dibuat oleh user
+// Render halaman profil dengan formatRupiah helper
+// ==========================================
 const getProfilePage = async (req, res) => {
     try {
         const currentUser = req.session.user;
@@ -156,7 +192,13 @@ const getProfilePage = async (req, res) => {
     }
 };
 
-// Update Data Profil
+// ==========================================
+// UPDATE DATA PROFIL
+// Validasi input profil
+// Update profil user di database
+// Update session user dengan data terbaru
+// Render halaman profil dengan pesan sukses
+// ==========================================
 const postUpdateProfile = async (req, res) => {
     try {
         const currentUser = req.session.user;
@@ -173,6 +215,7 @@ const postUpdateProfile = async (req, res) => {
             });
         }
 
+        // Update profil user di database
         const updated = await userModel.updateProfile(currentUser.id, validation.data);
         if (updated) {
             req.session.user = updated;
