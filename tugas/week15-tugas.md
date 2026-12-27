@@ -21,7 +21,7 @@
 - Form pasang iklan: [`tugas/screenshots/week13-04-jual-dark.jpg`](screenshots/week13-04-jual-dark.jpg)
 - Halaman login: [`tugas/screenshots/week13-13-login-dark.jpg`](screenshots/week13-13-login-dark.jpg)
 - Halaman AI Assistant: [`tugas/screenshots/week13-07-chat-dark.jpg`](screenshots/week13-07-chat-dark.jpg)
-- Bukti pengujian Week 15: [`tugas/screenshots/week15-e2e-output.txt`](screenshots/week15-e2e-output.txt), [`tugas/screenshots/week15-load-test-output.txt`](screenshots/week15-load-test-output.txt), [`tugas/screenshots/week15-metrics-response.json`](screenshots/week15-metrics-response.json), [`tugas/screenshots/week15-request-log-sample.txt`](screenshots/week15-request-log-sample.txt)
+- Bukti pengujian Week 15: [`tugas/screenshots/week15-test-output.txt`](screenshots/week15-test-output.txt), [`tugas/screenshots/week15-e2e-output.txt`](screenshots/week15-e2e-output.txt), [`tugas/screenshots/week15-load-test-output.txt`](screenshots/week15-load-test-output.txt), [`tugas/screenshots/week15-metrics-response.json`](screenshots/week15-metrics-response.json), [`tugas/screenshots/week15-request-log-sample.txt`](screenshots/week15-request-log-sample.txt)
 
 ---
 
@@ -204,7 +204,7 @@ Setelah kedua sesi refactoring, dilakukan pengujian ulang terhadap fitur yang te
 |---|---|---|
 | `npm test` (Vitest) setelah refactor pertama | Unit + integration test | **LULUS** — 16 file, 181 test |
 | `npm test` (Vitest) setelah refactor kedua | Unit + integration test | **LULUS** — 16 file, 181 test |
-| `npm test` setelah menambah test Week 15 | Unit test metrik + integration test monitoring (`/health`, `/ready`, `/api/metrics`, `X-Request-Id`, 404 API/web) | **LULUS** — 18 file, 192 test |
+| `npm test` setelah menambah test Week 15 | Unit test metrik + integration test monitoring (`/health`, `/ready`, `/api/metrics`, `X-Request-Id`, 404 API/web) | **LULUS** — 18 file, 192 test (output lengkap: [`week15-test-output.txt`](screenshots/week15-test-output.txt)) |
 | `npm run test:e2e` pada server nyata (`PORT=4000`) | 7 skenario E2E berhasil & gagal | **7/7 PASS** |
 | `node scripts/loadTest.js` pada server nyata | 200 request `/health` + 200 request `/` dengan concurrency 20 | **400/400 sukses (HTTP 200)**, 0 gagal, 0 timeout |
 | Pengecekan data & respons | Respons API, halaman web, redirect auth, validasi input chat, error 404 | Berjalan sesuai harapan, tidak ada error yang mengganggu penggunaan |
@@ -229,19 +229,22 @@ SEMUA SKENARIO E2E LULUS
 
 ## 5. Link Video End-to-End Testing
 
-> **PLACEHOLDER — WAJIB DIISI SEBELUM PENGUMPULAN:** `[TAMBAHKAN TAUTAN VIDEO E2E DI SINI — YouTube / Google Drive / platform lain]`
->
-> Video belum dapat direkam dan diunggah otomatis dari lingkungan pengerjaan ini. Rekam screen recording singkat saat aplikasi berjalan (`npm start`), lalu tunjukkan minimal:
-> 1. Halaman utama dan pencarian/filter produk.
-> 2. Login / registrasi pengguna.
-> 3. Pasang iklan produk baru (skenario berhasil).
-> 4. Validasi gagal saat pasang iklan (misalnya harga kosong/tidak valid) atau akses halaman tanpa login (redirect).
-> 5. AI Assistant: pertanyaan valid (berhasil) dan pertanyaan kosong/di luar konteks (validasi ditolak/guardrail).
-> 6. Endpoint monitoring `/health`, `/ready`, `/api/metrics`.
->
-> Setelah video diunggah, ganti placeholder di atas dengan tautan akses video tersebut.
+**Tautan video (GitHub):** [https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/video/week15-e2e-demo.mp4](https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/video/week15-e2e-demo.mp4)
 
-Skenario E2E otomatis yang sudah dijalankan terhadap server nyata tersedia di [`scripts/e2eSmoke.js`](../scripts/e2eSmoke.js) dan outputnya di [`tugas/screenshots/week15-e2e-output.txt`](screenshots/week15-e2e-output.txt).
+**File video di repository:** [`tugas/video/week15-e2e-demo.mp4`](video/week15-e2e-demo.mp4) (± 63 detik, 1280×720, 1.07 MB).
+
+Video merupakan screen recording aplikasi Stalin Store yang dijalankan sungguhan (`PORT=4000`) dan menampilkan rangkaian skenario berikut:
+
+1. Halaman utama katalog dan pencarian produk `"laptop"`.
+2. Membuka halaman detail produk.
+3. **Login gagal** dengan password salah — pesan `"Email atau password yang Anda masukkan salah."` tampil.
+4. **Login berhasil** dengan akun demo — diarahkan ke halaman profil.
+5. **Validasi gagal** saat pasang iklan dengan nama terlalu pendek — server menolak dan menampilkan pesan error.
+6. **Tambah iklan berhasil** dengan data valid — diarahkan ke halaman detail produk baru.
+7. AI Assistant: pertanyaan valid seputar laptop mendapat respons berhasil, lalu pertanyaan di luar konteks (`"resep kue bolu"`) ditolak oleh guardrail.
+8. Monitoring: halaman `GET /health` dan `GET /api/metrics` menampilkan status serta metrik performa aplikasi.
+
+Skenario E2E otomatis yang dijalankan terhadap server nyata tersedia di [`scripts/e2eSmoke.js`](../scripts/e2eSmoke.js) dan outputnya di [`tugas/screenshots/week15-e2e-output.txt`](screenshots/week15-e2e-output.txt).
 
 ---
 

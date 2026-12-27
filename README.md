@@ -220,3 +220,4 @@ Contoh hasil load testing (200 request/endpoint, concurrency 20, target `http://
 - Laporan praktikum mingguan ada di folder [`tugas/`](tugas/), termasuk laporan Week 15 di [`tugas/week15-tugas.md`](tugas/week15-tugas.md).
 - Diagram UML (structural & behavior) ada di folder [`docs/uml/`](docs/uml/).
 - Bukti output pengujian, load testing, metrik, dan contoh log Week 15 ada di [`tugas/screenshots/`](tugas/screenshots/).
+- Video screen recording E2E Testing Week 15 ada di [`tugas/video/week15-e2e-demo.mp4`](tugas/video/week15-e2e-demo.mp4).

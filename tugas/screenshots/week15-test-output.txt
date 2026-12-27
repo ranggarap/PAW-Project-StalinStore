@@ -1,0 +1,16 @@
+
+> stalin-store-crud@1.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/Semester5/PAW/PAW-Project-StalinStore
+
+
+ Test Files  18 passed (18)
+      Tests  192 passed (192)
+   Start at  21:46:02
+   Duration  2.97s (import 64%, tests 23%, worker 8%, setup 2%, transform 2%)
+
+    Isolate  18 workers spawned ┬╖ ~463ms startup each (spawn + environment, per file)
+             at least ~727ms faster with isolate: false ΓÇö reuses workers across files instead of one per file
+
