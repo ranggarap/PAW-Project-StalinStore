@@ -19,7 +19,13 @@ let localUsers = [
 
 
 const userModel = {
+    /**
+     * Mencari pengguna berdasarkan email (case-insensitive).
+     * @param {string} email - Email pengguna.
+     * @returns {Promise<Object|null>} Data pengguna atau null bila tidak ditemukan.
+     */
     async findByEmail(email) {
+
         if (!email) return null;
         const normalized = email.trim().toLowerCase();
 
@@ -59,6 +65,17 @@ const userModel = {
         return found ? { ...found } : null;
     },
 
+    /**
+     * Membuat pengguna baru di PostgreSQL atau fallback in-memory.
+     * @param {Object} data - Data pengguna baru.
+     * @param {string} data.nama - Nama lengkap.
+     * @param {string} data.email - Email pengguna.
+     * @param {string} data.password - Password pengguna.
+     * @param {string} [data.no_hp] - Nomor HP.
+     * @param {string} [data.lokasi] - Lokasi pengguna.
+     * @param {string} [data.bio] - Bio pengguna.
+     * @returns {Promise<Object>} Data pengguna yang berhasil dibuat.
+     */
     async createUser({ nama, email, password, no_hp, lokasi, bio }) {
         const trimmedNama = (nama || '').trim();
         const trimmedEmail = (email || '').trim().toLowerCase();
@@ -100,6 +117,12 @@ const userModel = {
         return newUser;
     },
 
+    /**
+     * Memperbarui data profil pengguna berdasarkan ID.
+     * @param {number|string} id - ID pengguna.
+     * @param {Object} data - Field profil yang akan diperbarui.
+     * @returns {Promise<Object|null>} Data pengguna terbaru atau null bila tidak ditemukan.
+     */
     async updateProfile(id, data) {
         const numId = Number(id);
         if (isNaN(numId)) return null;

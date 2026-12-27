@@ -7,7 +7,10 @@ const { formatDate, formatRupiah } = require('../utils/formatter');
  */
 const chatController = {
     /**
-     * POST /api/chat - Menangani pertanyaan pengguna dan mengembalikan respons AI
+     * POST /api/chat - Menangani pertanyaan pengguna dan mengembalikan respons AI.
+     * @param {import('express').Request} req - Request Express (body: message).
+     * @param {import('express').Response} res - Response Express.
+     * @returns {Promise<void>}
      */
     async postChatMessage(req, res) {
         try {

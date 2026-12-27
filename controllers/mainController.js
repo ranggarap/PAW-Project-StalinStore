@@ -9,7 +9,12 @@ const telegramNotification = require('../services/telegramNotification.service')
 // 1. KONTROLER FRONTEND WEB (EJS VIEWS)
 // ==========================================
 
-// READ ALL: Halaman Utama Katalog dengan Pencarian & Filter Database
+/**
+ * READ ALL: Menampilkan halaman utama katalog produk dengan pencarian dan filter.
+ * @param {import('express').Request} req - Request Express (query: q, kategori, lokasi).
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const getHomePage = async (req, res) => {
     try {
         const q = req.query.q || '';
@@ -36,7 +41,13 @@ const getHomePage = async (req, res) => {
     }
 };
 
-// READ ONE: Halaman Detail Produk
+/**
+ * READ ONE: Menampilkan halaman detail satu produk berdasarkan ID.
+ * Bila produk tidak ditemukan, mengembalikan status 404 beserta katalog.
+ * @param {import('express').Request} req - Request Express (params.id).
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const getDetailProduk = async (req, res) => {
     try {
         const id = req.params.id;
@@ -80,7 +91,12 @@ const getJualPage = (req, res) => {
     });
 };
 
-// CREATE (ACTION): Simpan Iklan Baru ke Database
+/**
+ * CREATE (ACTION): Memvalidasi, menyimpan iklan produk baru, lalu mengirim notifikasi Telegram.
+ * @param {import('express').Request} req - Request Express (body produk).
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const postJualProduk = async (req, res) => {
     try {
         const validation = validateProdukInput(req.body);
@@ -268,7 +284,12 @@ const getStatusAPI = (req, res) => {
     });
 };
 
-// GET /api/produk - Mengambil Seluruh Produk dari Database
+/**
+ * GET /api/produk - Mengambil seluruh produk (mendukung query filter).
+ * @param {import('express').Request} req - Request Express.
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const getProdukAPI = async (req, res) => {
     try {
         const data = await produkModel.getAll(req.query);
@@ -314,7 +335,12 @@ const getDetailProdukAPI = async (req, res) => {
     }
 };
 
-// POST /api/produk - Menambahkan Data Baru ke Dalam Database
+/**
+ * POST /api/produk - Memvalidasi dan menambahkan produk baru melalui REST API.
+ * @param {import('express').Request} req - Request Express (body produk).
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const createProdukAPI = async (req, res) => {
     try {
         const validation = validateProdukInput(req.body);
@@ -361,7 +387,13 @@ const createProdukAPI = async (req, res) => {
     }
 };
 
-// PUT /api/produk/:id - Memperbarui Data Berdasarkan ID
+/**
+ * PUT /api/produk/:id - Memperbarui data produk secara parsial berdasarkan ID.
+ * Field yang tidak dikirim akan memakai nilai produk yang sudah ada.
+ * @param {import('express').Request} req - Request Express (params.id, body).
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const updateProdukAPI = async (req, res) => {
     try {
         const id = req.params.id;

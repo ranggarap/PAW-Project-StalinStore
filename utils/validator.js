@@ -6,6 +6,11 @@
 const ALLOWED_KATEGORI = ['Laptop', 'Komponen PC', 'Komputer', 'Monitor', 'Aksesoris Gaming'];
 const ALLOWED_KONDISI = ['Baru', 'Bekas'];
 
+/**
+ * Membersihkan teks dari karakter kontrol dan menormalkan spasi berlebih.
+ * @param {*} value - Nilai input yang akan disanitasi.
+ * @returns {string} Teks bersih yang siap dipakai.
+ */
 function sanitizeText(value) {
     if (value === undefined || value === null) return '';
     // Trim, hilangkan control chars berbahaya, normalisasi spasi berlebih
@@ -15,6 +20,11 @@ function sanitizeText(value) {
         .trim();
 }
 
+/**
+ * Menghapus tag HTML dari input setelah sanitasi dasar.
+ * @param {*} value - Nilai input yang akan dibersihkan.
+ * @returns {string} Teks tanpa tag HTML.
+ */
 function stripHtmlTags(value) {
     return sanitizeText(value).replace(/<[^>]*>/g, '').trim();
 }
@@ -33,6 +43,11 @@ function isValidHttpUrl(value) {
     }
 }
 
+/**
+ * Memvalidasi dan mengubah input harga menjadi bilangan bulat rupiah.
+ * @param {*} value - Nilai harga dari input.
+ * @returns {{ok: boolean, value?: number, message?: string}} Hasil validasi harga.
+ */
 function parseHarga(value) {
     if (value === undefined || value === null || value === '') {
         return { ok: false, message: 'Harga wajib diisi.' };
@@ -57,6 +72,13 @@ function parseHarga(value) {
     return { ok: true, value: num };
 }
 
+/**
+ * Memvalidasi input produk untuk create/update (web maupun REST API).
+ * @param {Object} body - Body request berisi field produk.
+ * @param {Object} [options={}] - Opsi validasi.
+ * @param {boolean} [options.partial=false] - Jika true, hanya field yang dikirim yang divalidasi.
+ * @returns {{ok: boolean, errors: string[], data: Object}} Hasil validasi beserta data bersih.
+ */
 function validateProdukInput(body, { partial = false } = {}) {
     const errors = [];
     const clean = {};
@@ -162,6 +184,11 @@ function validateProdukInput(body, { partial = false } = {}) {
     return { ok: errors.length === 0, errors, data: clean };
 }
 
+/**
+ * Memvalidasi input pendaftaran akun pengguna baru.
+ * @param {Object} body - Body request registrasi.
+ * @returns {{ok: boolean, errors: string[], data: Object}} Hasil validasi beserta data bersih.
+ */
 function validateRegisterInput(body) {
     const errors = [];
     const clean = {};
@@ -209,6 +236,11 @@ function validateRegisterInput(body) {
     return { ok: errors.length === 0, errors, data: clean };
 }
 
+/**
+ * Memvalidasi input pembaruan profil pengguna.
+ * @param {Object} body - Body request profil.
+ * @returns {{ok: boolean, errors: string[], data: Object}} Hasil validasi beserta data bersih.
+ */
 function validateProfileInput(body) {
     const errors = [];
     const clean = {};

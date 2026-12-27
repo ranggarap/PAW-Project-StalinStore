@@ -23,12 +23,13 @@ const getLoginPage = (req, res) => {
     });
 };
 
-// ==========================================
-// PROSES LOGIN
-// Validasi input email dan password
-// Cek kredensial melalui userModel
-// Set session user dan redirect ke requested halaman
-// ==========================================
+/**
+ * Memproses login pengguna: validasi kredensial melalui userModel,
+ * menyimpan data pengguna ke session, lalu mengarahkan ke halaman tujuan.
+ * @param {import('express').Request} req - Request Express (body: email, password, redirectUrl).
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const postLogin = async (req, res) => {
     try {
         const email = sanitizeText(req.body.email).toLowerCase();
@@ -101,12 +102,13 @@ const getRegisterPage = (req, res) => {
     });
 };
 
-// ==========================================
-// PROSES PENDAFTARAN AKUN
-// Validasi input menggunakan validator middleware
-// Cek email duplikat melalui userModel
-// Buat user baru, kirim notifikasi Telegram, otomatis login
-// ==========================================
+/**
+ * Memproses pendaftaran akun baru: validasi input, cek email duplikat,
+ * membuat user, mengirim notifikasi Telegram, dan otomatis login.
+ * @param {import('express').Request} req - Request Express (body: nama, email, password, no_hp, lokasi).
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const postRegister = async (req, res) => {
     try {
         // Validasi input registrasi
@@ -192,13 +194,12 @@ const getProfilePage = async (req, res) => {
     }
 };
 
-// ==========================================
-// UPDATE DATA PROFIL
-// Validasi input profil
-// Update profil user di database
-// Update session user dengan data terbaru
-// Render halaman profil dengan pesan sukses
-// ==========================================
+/**
+ * Memperbarui profil pengguna yang sedang login beserta session-nya.
+ * @param {import('express').Request} req - Request Express (body: nama, no_hp, lokasi, bio).
+ * @param {import('express').Response} res - Response Express.
+ * @returns {Promise<void>}
+ */
 const postUpdateProfile = async (req, res) => {
     try {
         const currentUser = req.session.user;

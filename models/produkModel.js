@@ -151,7 +151,12 @@ let localStore = [
 
 const produkModel = {
     /**
-     * READ ALL: Mengambil seluruh data produk dari database dengan filter opsional
+     * READ ALL: Mengambil seluruh data produk dari database dengan filter opsional.
+     * @param {Object} [filter={}] - Filter pencarian.
+     * @param {string} [filter.q] - Kata kunci nama/kategori/deskripsi.
+     * @param {string} [filter.kategori] - Kategori produk.
+     * @param {string} [filter.lokasi] - Lokasi produk.
+     * @returns {Promise<Array<Object>>} Daftar produk yang sesuai filter.
      */
     async getAll({ q, kategori, lokasi } = {}) {
         if (db.isConnected) {
@@ -208,7 +213,9 @@ const produkModel = {
     },
 
     /**
-     * READ DETAIL: Mengambil satu data produk berdasarkan ID
+     * READ DETAIL: Mengambil satu data produk berdasarkan ID.
+     * @param {number|string} id - ID produk.
+     * @returns {Promise<Object|null>} Data produk atau null bila tidak ditemukan.
      */
     async getById(id) {
         const numId = Number(id);
@@ -231,7 +238,9 @@ const produkModel = {
     },
 
     /**
-     * CREATE: Menambahkan produk baru ke dalam database
+     * CREATE: Menambahkan produk baru ke dalam database.
+     * @param {Object} newProduct - Data produk baru beserta informasi penjual.
+     * @returns {Promise<Object>} Produk yang berhasil disimpan.
      */
     async create(newProduct) {
         const nama = (newProduct.nama || '').trim();
@@ -295,7 +304,10 @@ const produkModel = {
     },
 
     /**
-     * UPDATE: Memperbarui data produk berdasarkan ID di database
+     * UPDATE: Memperbarui data produk berdasarkan ID di database.
+     * @param {number|string} id - ID produk.
+     * @param {Object} updateData - Field yang akan diperbarui.
+     * @returns {Promise<Object|null>} Produk terbaru atau null bila tidak ditemukan.
      */
     async update(id, updateData) {
         const numId = Number(id);
@@ -353,7 +365,9 @@ const produkModel = {
     },
 
     /**
-     * DELETE: Menghapus data produk berdasarkan ID dari database
+     * DELETE: Menghapus data produk berdasarkan ID dari database.
+     * @param {number|string} id - ID produk.
+     * @returns {Promise<{id: number}|null>} Objek ID yang dihapus atau null bila tidak ditemukan.
      */
     async delete(id) {
         const numId = Number(id);
@@ -380,7 +394,9 @@ const produkModel = {
     },
 
     /**
-     * TOGGLE STOK: Ubah status ketersediaan barang (Tersedia / Terjual)
+     * TOGGLE STOK: Mengubah status ketersediaan barang (Tersedia / Terjual).
+     * @param {number|string} id - ID produk.
+     * @returns {Promise<Object|null>} Produk dengan status stok terbaru atau null.
      */
     async toggleStok(id) {
         const numId = Number(id);
@@ -414,7 +430,9 @@ const produkModel = {
     },
 
     /**
-     * GET BY USER ID: Ambil seluruh produk milik user penjual tertentu
+     * GET BY USER ID: Mengambil seluruh produk milik user penjual tertentu.
+     * @param {number|string} userId - ID penjual.
+     * @returns {Promise<Array<Object>>} Daftar produk milik penjual.
      */
     async getByUserId(userId) {
         const numUserId = Number(userId);
@@ -435,7 +453,8 @@ const produkModel = {
     },
 
     /**
-     * COUNT: Menghitung total seluruh produk
+     * COUNT: Menghitung total seluruh produk.
+     * @returns {Promise<number>} Jumlah seluruh produk.
      */
     async count() {
         if (db.isConnected) {
