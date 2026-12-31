@@ -458,3 +458,52 @@ Ringkasan jujur: dari 5 fitur PRD, **2 selesai** (F-01; F-04 untuk `/chat`), **2
 | M-02 | Search to Find Time `< 1 menit` untuk rekomendasi pengganti barang kosong | Fallback substitusi langsung menampilkan produk pengganti untuk skenario seed (`mouse` habis → rekomendasi keyboard terlihat dalam satu balasan chat). Tidak ada user study pengukuran waktu; PC builder belum memenuhi US-03. | Terpenuhi secara fungsional untuk substitusi terbatas; belum ada pengukuran waktu pengguna |
 
 ---
+
+# 3. Evaluate
+
+## 3.1 Rekapitulasi Evaluasi Pertemuan 11–15
+
+| Pertemuan | Fokus | Berkas laporan (lokal & GitHub) | Status ringkas |
+|---|---|---|---|
+| P11 | Unit testing, integration testing, code coverage | [`tugas/week11-tugas.md`](week11-tugas.md) · [GitHub](https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/week11-tugas.md) | 12 file / 141 test lulus; coverage statements 92,81%, branches 88,63%, functions 92,3%, lines 93,68% |
+| P12 | Keamanan aplikasi: validasi server-side, sanitasi, XSS, SQLi | [`tugas/week12-tugas.md`](week12-tugas.md) · [GitHub](https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/week12-tugas.md) | Validasi backend diperkuat; XSS & SQLi tidak terbukti aktif setelah perbaikan |
+| P13 | Evaluasi integrasi AI generatif | [`tugas/week13-tugas.md`](week13-tugas.md) · [GitHub](https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/week13-tugas.md) | Evaluasi relevansi/struktur, guardrail, fallback error, latency fallback median 3,57 ms, consistency 3x, dark mode |
+| P14 | Integrasi Telegram Bot | [`tugas/week14-tugas.md`](week14-tugas.md) · [GitHub](https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/week14-tugas.md) | Notifikasi proses bisnis + command bot via mock Bot API; 16 file / 181 test lulus |
+| P15 | Review, refactor, monitoring, E2E, load test, dokumentasi | [`tugas/week15-tugas.md`](week15-tugas.md) · [GitHub](https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/week15-tugas.md) | 18 file / 192 test lulus; E2E 7/7 PASS; load 400 request tanpa error; metrik total 408 request, 5xx 0 |
+
+### P11 — Testing & Coverage
+
+Tim menambahkan Vitest, Supertest, dan `@vitest/coverage-v8` untuk menguji utility, middleware, model (mode fallback dan query PostgreSQL yang dimock), service AI, controller web/REST, serta alur HTTP katalog, autentikasi, dan AI Assistant. Hasil eksekusi mencatat **12 file test, 141 test lulus** dengan coverage statements **92,81%**, branches **88,63%**, functions **92,3%**, dan lines **93,68%**. Temuan awal adalah belum adanya cakupan untuk konfigurasi Gemini serta mock CommonJS yang tidak mengenai modul; perbaikannya adalah menambah unit test konfigurasi Gemini, memakai `createRequire`, dan mengecualikan file cadangan `authController - Copy.js` dari coverage. Pengujian dirancang berjalan tanpa PostgreSQL dan tanpa API key melalui fallback data store dan Intelligent Fallback Engine.
+
+### P12 — Keamanan Aplikasi
+
+Pengujian difokuskan pada validasi input server-side untuk form/API produk, register, login, profil, serta pencarian dan chat, ditambah uji HTML escaping, SQL injection, dan XSS. Temuan utama adalah validasi backend masih lemah (mis. nama berisi spasi saja diterima, harga/tipe data tidak dibatasi), sehingga ditambahkan `utils/validator.js` dan penolakan status `400` untuk input tidak valid. Hasil pengujian menunjukkan EJS `<%= %>` meng-escape output, query database sudah parameterized sehingga payload SQLi tidak mengubah hasil, dan chat membersihkan tag HTML di server serta meng-escape output di client. Dengan demikian tidak ada kerentanan XSS/SQLi aktif yang terbukti pada pengujian tersebut, meskipun password plain text dan endpoint API publik masih menjadi catatan perbaikan lanjutan.
+
+### P13 — Evaluasi Integrasi AI Generatif
+
+Evaluasi dilakukan terhadap halaman `/chat` dan `POST /api/chat` dengan 8 input (normal, ambigu, di luar konteks, prompt injection), 3 pengulangan konsistensi, 5 pengukuran latency, serta skenario error provider memakai mock lokal. Karena **API key Gemini belum tersedia**, seluruh respons nyata berasal dari fallback engine dan latency end-to-end yang terukur adalah **median 3,57 ms** (fallback lokal, bukan latency Gemini). Hasil evaluasi menunjukkan jawaban normal relevan dan terstruktur karena grounding katalog, input ambigu meminta klarifikasi tanpa berhalusinasi, sedangkan out-of-context dan prompt injection ditolak guardrail; perbaikan yang dilakukan mencakup penguatan guardrail, validasi input, fallback error, tombol darurat WhatsApp admin, dan penambahan dark mode pada halaman chat. Laporan juga mencatat keterbatasan bahwa token usage dan latency model nyata belum dapat diukur.
+
+### P14 — Integrasi Telegram Bot
+
+Integrasi Telegram menghubungkan proses bisnis (registrasi user, pasang iklan web, tambah produk API, toggle stok) ke notifikasi admin, serta menyediakan command `/start`, `/help`, `/stok [keyword]`, dan `/ringkasan` melalui long polling. Karena **token bot asli tidak tersedia**, pengujian end-to-end dijalankan terhadap aplikasi Express nyata dengan **mock Telegram Bot API lokal** melalui `TELEGRAM_API_BASE`, dan screenshot yang dilampirkan berlabel simulasi. Hasilnya seluruh **16 file / 181 test lulus** (naik 40 test dari P13) dan simulasi notifikasi, command admin/non-admin, serta ketahanan error berhasil. Perbaikan yang menonjol adalah ekstraksi service bersama untuk notifikasi dan command (DRY), timeout notifikasi 5 detik agar Telegram tidak menahan respons bisnis, sanitasi token pada log, chunking pesan 4000 karakter, dan penghentian polling pada error 409/401/404.
+
+### P15 — Pengujian Menyeluruh, Monitoring, Refactor, dan Dokumentasi
+
+Review kode bersama asisten menemukan duplikasi file di root, `authController - Copy.js`, `uml/` di root, formatter di dalam model, pembacaan `.env` berulang, logger belum terstruktur, dan belum ada 404/error handler global. Perbaikan yang dilakukan: menghapus file duplikat, memindahkan formatter ke `utils/formatter.js` dan UML ke `docs/uml/`, memusatkan `.env` di `config/env.js`, menambahkan structured JSON logger + `X-Request-Id` + metrik + endpoint `/health`, `/ready`, `/api/metrics`, serta menambahkan JSDoc dan README. Hasil verifikasi: **18 file / 192 test lulus**, E2E terhadap server nyata **7/7 PASS**, load test 200 request per endpoint (`/health` p50 28,78 ms / p95 40,62 ms / p99 47,87 ms / RPS 564,27; `/` p50 157,27 ms / p95 195,61 ms / p99 198,32 ms / RPS 122,37) tanpa error, dan snapshot metrik total **408 request, 405 status 200, 0 error 5xx, RSS 75,18 MB**. Video E2E demonstrasi ±63 detik dan bukti output pengujian ikut di-commit.
+
+## 3.2 Evaluasi Ketercapaian PRD dan Pelajaran
+
+| Aspek | Kondisi akhir | Tindak lanjut yang disarankan |
+|---|---|---|
+| F-01 AI Response 24/7 | Implementasi selesai: guardrail, grounding katalog, Gemini REST + fallback, timeout 8 detik, tombol WhatsApp darurat, kartu produk. | Sediakan `GEMINI_API_KEY` valid, uji latency/konsistensi/token nyata, dan tambahkan penanda `source`/degraded di UI. |
+| F-02 Substitusi & PC Builder | Substitusi seed tertentu berjalan; PC builder fallback tidak menghormati budget dan tidak lengkap (tanpa motherboard), sehingga **Segian**. | Buat algoritma pemilihan komponen berbasis budget dan kompatibilitas (socket/RAM/PSU) dari data katalog. |
+| F-03 Kartu & Quick Replies | Quick replies dan kartu produk tersedia; belum ada add-to-cart/checkout, sehingga **Segian**. | Implementasikan keranjang, tombol "Lihat/Beli", dan alur checkout bila scope PRD dilanjutkan. |
+| F-04 Dark Mode | Berjalan di `/chat` dengan toggle + `localStorage`; halaman lain belum. | Terapkan konsistensi tema di seluruh view bila diinginkan. |
+| F-05 Negosiasi | Dibatalkan sesuai Non-Goal; guardrail menolak tawaran harga. | Tidak ada tindak lanjut (sengaja tidak dikerjakan). |
+| M-01 / M-02 | M-01 terpenuhi pada fallback (3,57 ms median), belum diverifikasi untuk Gemini nyata; M-02 fungsional untuk substitusi terbatas, belum ada user study. | Uji dengan provider nyata dan lakukan pengukuran waktu pengguna. |
+| Keamanan & produksi | Password plain text, REST API produk publik, belum ada hosting produksi dan hanya tersedia skema MySQL sebagai DDL (runtime PostgreSQL/fallback). | Hash password (bcrypt/argon2), lindungi API dengan autentikasi/otorisasi, tambahkan rate limiting, dan siapkan deployment produksi. |
+| Pengujian | 192 test lulus, E2E 7/7, load test tanpa error, bukti output & video tersedia. | Pertahankan regresi otomatis saat menambah fitur baru. |
+
+**Pelajaran utama:** iterasi mingguan dan pengujian nyata berhasil menemukan masalah konkret (validasi lemah, file duplikat, klaim fitur yang tidak sesuai kode) sehingga laporan akhir dapat memisahkan fitur yang benar-benar selesai dari yang parsial. Keterbatasan eksternal (tanpa API key Gemini, tanpa token Telegram, tanpa PostgreSQL aktif) ditangani dengan fallback/mock yang jujur dilaporkan, bukan diklaim sebagai pengujian layanan nyata.
+
+---
