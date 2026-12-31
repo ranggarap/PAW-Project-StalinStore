@@ -507,3 +507,1220 @@ Review kode bersama asisten menemukan duplikasi file di root, `authController - 
 **Pelajaran utama:** iterasi mingguan dan pengujian nyata berhasil menemukan masalah konkret (validasi lemah, file duplikat, klaim fitur yang tidak sesuai kode) sehingga laporan akhir dapat memisahkan fitur yang benar-benar selesai dari yang parsial. Keterbatasan eksternal (tanpa API key Gemini, tanpa token Telegram, tanpa PostgreSQL aktif) ditangani dengan fallback/mock yang jujur dilaporkan, bukan diklaim sebagai pengujian layanan nyata.
 
 ---
+
+# Lampiran A — Source Code
+
+## A.0 Informasi Repositori, Rilis, dan Cara Menjalankan
+
+| Item | Nilai |
+|---|---|
+| Repository | `https://github.com/ranggarap/PAW-Project-StalinStore.git` |
+| Branch | `main` |
+| Tag rilis | **`v1.0.0-pcr`** (commit rilis final yang memuat laporan PCR ini) |
+| Commit baseline | `fb07098` — `Week15(docs): add E2E testing video and test output` |
+| Bahasa/stack | JavaScript (Node.js v22+), Express 5, EJS, PostgreSQL (`pg`) / in-memory fallback |
+| Berkas rahasia | `.env` **tidak ada** di repository dan tidak boleh di-commit; token/API key dibaca dari environment variable |
+
+**Instalasi & menjalankan (dari root repository):**
+
+```powershell
+# 1) Install dependency
+npm install
+
+# 2) Salin template environment (PowerShell)
+Copy-Item .env.example .env
+# bash: cp .env.example .env
+
+# 3) (Opsional) Siapkan PostgreSQL dan jalankan database/schema.sql
+#    Jika tidak tersedia, aplikasi otomatis memakai in-memory fallback.
+
+# 4) Jalankan server
+npm start
+# atau mode auto-reload:
+npm run dev
+```
+
+Server berjalan di `http://localhost:5173` bila `PORT` tidak diisi, atau sesuai `PORT` pada `.env` (`.env.example` memakai `PORT=4000`). Akun demo pada fallback data store: `user@stalinstore.com` / `password123` (kredensial contoh pengembangan, bukan rahasia produksi).
+
+**Menjalankan pengujian:**
+
+```powershell
+npm test                      # 18 file / 192 test (Vitest)
+npm run test:unit
+npm run test:integration
+npm run test:coverage         # laporan di coverage/ (gitignored)
+npm run test:e2e              # server harus berjalan; default E2E_BASE_URL=http://localhost:4000
+node scripts/loadTest.js --url=http://localhost:4000 --requests=200 --concurrency=20 --endpoints=/health,/
+npm run test:telegram-simulation
+```
+
+### A.0.1 `.env.example` (tanpa `.env` asli / tanpa token nyata)
+
+```env
+# Port Server Aplikasi Express
+PORT=4000
+
+# Konfigurasi Koneksi Database PostgreSQL
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=products_db
+DB_USER=postgres
+DB_PASS=postgres
+
+# Secret Key untuk Session
+SESSION_SECRET=stalin-store-secure-session-key-2026
+
+# Integrasi Google Gemini (opsional, kosongkan untuk memakai fallback engine)
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-1.5-flash
+GEMINI_TIMEOUT_MS=8000
+
+# Integrasi Telegram Bot (jangan commit token asli ke repository)
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_CHAT_ID=your_chat_id
+# Opsional: chat ID admin tambahan (dipisah koma). TELEGRAM_CHAT_ID otomatis dianggap admin.
+TELEGRAM_ADMIN_CHAT_IDS=
+# Set false untuk menonaktifkan long polling (notifikasi tetap bisa dikirim).
+TELEGRAM_POLLING_ENABLED=true
+# Opsional untuk pengujian dengan mock Bot API lokal (default: https://api.telegram.org)
+# TELEGRAM_API_BASE=https://api.telegram.org
+```
+
+Semua nilai token di atas adalah placeholder; `GEMINI_API_KEY` dikosongkan dan `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` berisi `your_*`. Untuk produksi, `SESSION_SECRET` dan `DB_PASS` wajib diganti dengan nilai rahasia yang aman.
+
+## A.1 Bootstrap, Routing, dan Konfigurasi
+
+**File:** `app.js` (bootstrap Express, urutan middleware, start server) dan `config/env.js` (pemuatan `.env` terpusat).
+
+```js
+// app.js — ringkasan
+require('./config/env');
+
+const express = require('express');
+const path = require('path');
+const config = require('./config/appConfig');
+const db = require('./config/database');
+const geminiConfig = require('./config/gemini');
+const telegramConfig = require('./config/telegram');
+const telegramBot = require('./services/telegramBot.service');
+const logger = require('./middlewares/logger');
+const { notFound, errorHandler } = require('./middlewares/errorHandler');
+const { sessionMiddleware } = require('./middlewares/auth');
+const routes = require('./routes');
+
+const app = express();
+const PORT = config.port;
+
+app.disable('x-powered-by');
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(sessionMiddleware);
+app.use(logger);
+app.use('/', routes);
+app.use(notFound);
+app.use(errorHandler);
+
+async function startServer() {
+    await db.initDb();
+    app.listen(PORT, () => {
+        console.log(`🚀 ${config.appName} berjalan di: http://localhost:${PORT}`);
+        console.log(`💾 Status Database     : ${db.isConnected ? 'PostgreSQL Terhubung' : 'Data Store Aktif'}`);
+        console.log(`🧠 Status Google Gemini: ${geminiConfig.isConfigured ? 'API Key Terkonfigurasi' : 'Fallback Engine Aktif (PRD Fallback)'}`);
+        if (telegramConfig.isPollingEnabled) telegramBot.startPolling();
+    });
+}
+
+if (process.env.NODE_ENV !== 'test') {
+    startServer();
+    const shutdown = () => { telegramBot.stopPolling(); process.exit(0); };
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
+}
+
+module.exports = app;
+```
+
+```js
+// config/env.js — memuat .env sekali tanpa menimpa process.env yang sudah ada
+const path = require('path');
+const fs = require('fs');
+let sudahDimuat = false;
+
+function loadEnv() {
+    if (sudahDimuat) return;
+    sudahDimuat = true;
+    const envPath = path.join(__dirname, '..', '.env');
+    if (!fs.existsSync(envPath)) return;
+    if (typeof process.loadEnvFile === 'function') {
+        try { process.loadEnvFile(envPath); } catch (err) { /* abaikan */ }
+    }
+}
+
+loadEnv();
+module.exports = { loadEnv };
+```
+
+**File:** `routes/index.js` dan `routes/chat.routes.js` — seluruh route web, REST API, monitoring, dan AI.
+
+```js
+// routes/index.js — ringkasan
+router.get('/', mainController.getHomePage);
+router.get('/produk/:id', mainController.getDetailProduk);
+
+router.get('/jual', requireAuth, mainController.getJualPage);
+router.post('/jual', requireAuth, mainController.postJualProduk);
+router.get('/produk/:id/edit', requireAuth, mainController.getEditPage);
+router.post('/produk/:id/edit', requireAuth, mainController.postUpdateProduk);
+router.post('/produk/:id/delete', requireAuth, mainController.postDeleteProduk);
+router.post('/produk/:id/toggle-stok', requireAuth, mainController.postToggleStok);
+
+router.get('/login', authController.getLoginPage);
+router.post('/login', authController.postLogin);
+router.get('/register', authController.getRegisterPage);
+router.post('/register', authController.postRegister);
+router.get('/logout', authController.getLogout);
+router.get('/profile', requireAuth, authController.getProfilePage);
+router.post('/profile', requireAuth, authController.postUpdateProfile);
+
+router.get('/api/status', mainController.getStatusAPI);
+router.get('/api/produk', mainController.getProdukAPI);
+router.get('/api/produk/:id', mainController.getDetailProdukAPI);
+router.post('/api/produk', mainController.createProdukAPI);
+router.put('/api/produk/:id', mainController.updateProdukAPI);
+router.delete('/api/produk/:id', mainController.deleteProdukAPI);
+
+router.get('/health', healthController.getHealth);
+router.get('/ready', healthController.getReady);
+router.get('/api/metrics', healthController.getMetrics);
+
+router.use('/', chatRoutes);
+```
+
+```js
+// routes/chat.routes.js
+router.post('/api/chat', validateChatInput, chatController.postChatMessage);
+router.get('/chat', chatController.getChatPage);
+```
+
+```js
+// config/appConfig.js — port, nama aplikasi, session key, daftar kategori/lokasi
+module.exports = {
+    port: Number(process.env.PORT) || 5173,
+    appName: "Stalin Store",
+    secretKey: process.env.SESSION_SECRET || "stalin-store-secure-session-key",
+    categories: ["Semua Kategori", "Laptop", "Komputer", "Komponen PC", "Monitor", "Aksesoris Gaming"],
+    locations: ["Semua Lokasi", "Sleman, D.I. Yogyakarta", "Depok, Sleman", "Kota Yogyakarta", "Bantul, D.I. Yogyakarta", "Mlati, Sleman"]
+};
+```
+
+## A.2 Katalog Produk dan Model Data
+
+**File:** `controllers/mainController.js` (halaman katalog/detail) dan `models/produkModel.js` (query PostgreSQL + fallback in-memory).
+
+```js
+// controllers/mainController.js — getHomePage & getDetailProduk (ringkas)
+const getHomePage = async (req, res) => {
+    try {
+        const q = req.query.q || '';
+        const kategori = req.query.kategori || 'Semua Kategori';
+        const lokasi = req.query.lokasi || 'Semua Lokasi';
+        const filteredProduk = await produkModel.getAll({ q, kategori, lokasi });
+        const totalProduk = await produkModel.count();
+        res.render('index', {
+            title: `${config.appName} - Jual Beli Komputer & Hardware Bekas / Baru`,
+            appName: config.appName, produk: filteredProduk, totalProduk,
+            q, selectedKategori: kategori, selectedLokasi: lokasi,
+            dbConnected: db.isConnected, formatRupiah
+        });
+    } catch (err) {
+        res.status(500).send('Terjadi kesalahan saat memuat data katalog.');
+    }
+};
+
+const getDetailProduk = async (req, res) => {
+    try {
+        const produk = await produkModel.getById(req.params.id);
+        if (!produk) {
+            const allProducts = await produkModel.getAll();
+            const totalProduk = await produkModel.count();
+            return res.status(404).render('index', { title: 'Produk Tidak Ditemukan', produk: allProducts, totalProduk, /* ... */ });
+        }
+        const isOwner = req.session.user && produk.penjual && Number(req.session.user.id) === Number(produk.penjual.id);
+        res.render('detail', { title: `${produk.nama} - ${config.appName}`, produk, isOwner, formatRupiah });
+    } catch (err) {
+        res.status(500).send('Terjadi kesalahan saat memuat detail produk.');
+    }
+};
+```
+
+```js
+// models/produkModel.js — getAll: PostgreSQL parameterized + fallback localStore
+async getAll({ q, kategori, lokasi } = {}) {
+    if (db.isConnected) {
+        try {
+            let queryStr = 'SELECT * FROM produk WHERE 1=1';
+            const params = [];
+            if (q && q.trim() !== '') {
+                params.push(`%${q.trim()}%`);
+                queryStr += ` AND (nama ILIKE $${params.length} OR deskripsi ILIKE $${params.length} OR kategori ILIKE $${params.length})`;
+            }
+            if (kategori && kategori !== 'Semua Kategori' && kategori.trim() !== '') {
+                params.push(kategori.trim());
+                queryStr += ` AND LOWER(kategori) = LOWER($${params.length})`;
+            }
+            if (lokasi && lokasi !== 'Semua Lokasi' && lokasi.trim() !== '') {
+                params.push(`%${lokasi.trim()}%`);
+                queryStr += ` AND lokasi ILIKE $${params.length}`;
+            }
+            queryStr += ' ORDER BY id DESC';
+            const result = await db.query(queryStr, params);
+            return result.rows.map(formatProdukRow);
+        } catch (err) {
+            console.error('[DATABASE ERROR in getAll]:', err.message);
+        }
+    }
+    return localStore.filter(item => {
+        let matchQ = true, matchKat = true, matchLok = true;
+        if (q && q.trim() !== '') {
+            const queryStr = q.trim().toLowerCase();
+            matchQ = item.nama.toLowerCase().includes(queryStr) ||
+                     item.kategori.toLowerCase().includes(queryStr) ||
+                     (item.deskripsi && item.deskripsi.toLowerCase().includes(queryStr));
+        }
+        if (kategori && kategori !== 'Semua Kategori' && kategori.trim() !== '') {
+            matchKat = item.kategori.toLowerCase() === kategori.trim().toLowerCase();
+        }
+        if (lokasi && lokasi !== 'Semua Lokasi' && lokasi.trim() !== '') {
+            matchLok = item.lokasi.toLowerCase().includes(lokasi.trim().toLowerCase());
+        }
+        return matchQ && matchKat && matchLok;
+    });
+}
+```
+
+Model juga menyediakan `getById`, `create`, `update`, `delete`, `toggleStok`, `getByUserId`, dan `count`; semuanya memilih query PostgreSQL bila `db.isConnected`, lalu fallback ke `localStore`.
+
+## A.3 Autentikasi, Session, dan Profil
+
+**File:** `middlewares/auth.js` (session in-memory + `requireAuth`) dan `controllers/authController.js`.
+
+```js
+// middlewares/auth.js — inti session & proteksi route
+const requireAuth = (req, res, next) => {
+    if (!req.session.user) {
+        req.session.flash = {
+            type: 'warning',
+            message: 'Silakan login terlebih dahulu untuk mengakses halaman ini.'
+        };
+        return res.redirect(`/login?redirect=${encodeURIComponent(req.originalUrl)}`);
+    }
+    next();
+};
+// Cookie: stalin_session=<hex>; Path=/; HttpOnly; SameSite=Lax
+// Session disimpan di Map in-memory (sessionStore), memiliki getter/setter user & flash.
+```
+
+```js
+// controllers/authController.js — login & registrasi (ringkas)
+const postLogin = async (req, res) => {
+    try {
+        const email = sanitizeText(req.body.email).toLowerCase();
+        const password = String(req.body.password || '');
+        const redirectUrl = req.body.redirectUrl || '/profile';
+        if (!email || !password) {
+            return res.status(400).render('login', { title: 'Login Akun - Stalin Store', redirectUrl, error: 'Email dan password wajib diisi.' });
+        }
+        const user = await userModel.findByEmail(email);
+        if (!user || user.password !== password) {
+            return res.status(200).render('login', { title: 'Login Akun - Stalin Store', redirectUrl, error: 'Email atau password yang Anda masukkan salah.' });
+        }
+        req.session.user = { id: user.id, nama: user.nama, email: user.email, no_hp: user.no_hp, lokasi: user.lokasi, bio: user.bio, avatar: user.avatar, bergabung: user.bergabung };
+        req.session.flash = { type: 'success', message: `Selamat datang kembali, ${user.nama}!` };
+        res.redirect(redirectUrl);
+    } catch (err) {
+        res.status(500).render('login', { title: 'Login Akun - Stalin Store', redirectUrl: '/profile', error: 'Terjadi kesalahan sistem saat proses login.' });
+    }
+};
+
+const postRegister = async (req, res) => {
+    try {
+        const validation = validateRegisterInput(req.body);
+        if (!validation.ok) {
+            return res.status(400).render('register', { title: 'Daftar Akun Baru - Stalin Store', error: validation.errors.join(' ') });
+        }
+        const { nama, email, password, no_hp, lokasi } = validation.data;
+        const existingUser = await userModel.findByEmail(email);
+        if (existingUser) {
+            return res.status(200).render('register', { title: 'Daftar Akun Baru - Stalin Store', error: 'Email ini sudah terdaftar. Silakan gunakan email lain atau login langsung.' });
+        }
+        const newUser = await userModel.createUser({ nama, email, password, no_hp, lokasi });
+        await telegramNotification.notifyNewUser(newUser);
+        req.session.user = newUser;
+        req.session.flash = { type: 'success', message: 'Akun berhasil dibuat! Selamat datang di Stalin Store.' };
+        res.redirect('/profile');
+    } catch (err) {
+        res.status(500).render('register', { title: 'Daftar Akun Baru - Stalin Store', error: 'Terjadi kesalahan sistem saat proses registrasi.' });
+    }
+};
+```
+
+Catatan: `userModel` menyimpan `password` apa adanya (plain text) dan membandingkannya langsung; ini warisan implementasi awal dan dicatat sebagai keterbatasan keamanan.
+
+## A.4 CRUD Iklan Produk, REST API, dan Validator
+
+**File:** `utils/validator.js`, `controllers/mainController.js`.
+
+```js
+// utils/validator.js — inti validasi produk
+const ALLOWED_KATEGORI = ['Laptop', 'Komponen PC', 'Komputer', 'Monitor', 'Aksesoris Gaming'];
+const ALLOWED_KONDISI = ['Baru', 'Bekas'];
+
+function sanitizeText(value) {
+    if (value === undefined || value === null) return '';
+    return String(value).replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function stripHtmlTags(value) {
+    return sanitizeText(value).replace(/<[^>]*>/g, '').trim();
+}
+function parseHarga(value) {
+    if (value === undefined || value === null || value === '') return { ok: false, message: 'Harga wajib diisi.' };
+    const raw = String(value).trim();
+    if (!/^-?\d+(\.\d+)?$/.test(raw)) return { ok: false, message: 'Harga harus berupa angka yang valid.' };
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return { ok: false, message: 'Harga harus berupa angka yang valid.' };
+    if (!Number.isInteger(num)) return { ok: false, message: 'Harga harus berupa bilangan bulat (tanpa desimal).' };
+    if (num < 1000) return { ok: false, message: 'Harga minimal Rp 1.000.' };
+    if (num > 2000000000) return { ok: false, message: 'Harga terlalu besar. Maksimal Rp 2.000.000.000.' };
+    return { ok: true, value: num };
+}
+// validateProdukInput memvalidasi: nama (3–120), harga (parseHarga), kategori (whitelist),
+// kondisi (whitelist), lokasi (≤100), gambar (http/https ≤500), deskripsi (≤2000).
+// validateRegisterInput & validateProfileInput memvalidasi field akun/profil.
+```
+
+```js
+// controllers/mainController.js — CREATE web (POST /jual) dengan notifikasi Telegram
+const postJualProduk = async (req, res) => {
+    try {
+        const validation = validateProdukInput(req.body);
+        if (!validation.ok) {
+            return res.status(400).render('jual', { title: 'Pasang Iklan Hardware - Stalin Store', error: validation.errors.join(' ') });
+        }
+        const { nama, kategori, harga, kondisi, lokasi, gambar, deskripsi } = validation.data;
+        const sellerUser = req.session.user || { id: 1, nama: "Budi Hartono", no_hp: "0812-3456-7890", lokasi: lokasi || "Sleman, D.I. Yogyakarta" };
+        const safeLokasi = lokasi || sellerUser.lokasi;
+        const newAd = await produkModel.create({
+            nama, kategori, harga, kondisi, lokasi: safeLokasi, gambar, deskripsi,
+            penjual: { id: sellerUser.id, nama: sellerUser.nama, no_hp: sellerUser.no_hp, lokasi: safeLokasi }
+        });
+        await telegramNotification.notifyNewProduct(newAd);
+        req.session.flash = { type: 'success', message: 'Iklan hardware baru berhasil ditambahkan ke database!' };
+        res.redirect(`/produk/${newAd.id}`);
+    } catch (err) {
+        res.status(500).render('jual', { title: 'Pasang Iklan Hardware - Stalin Store', error: 'Gagal menyimpan produk ke database. Silakan coba lagi.' });
+    }
+};
+```
+
+```js
+// controllers/mainController.js — REST API create & partial update (ringkas)
+const createProdukAPI = async (req, res) => {
+    try {
+        const validation = validateProdukInput(req.body);
+        if (!validation.ok) {
+            return res.status(400).json({ sukses: false, pesan: "Validasi gagal", errors: validation.errors });
+        }
+        const { nama, kategori, harga, kondisi, lokasi, gambar, deskripsi } = validation.data;
+        const newProduct = await produkModel.create({
+            nama, kategori, harga, kondisi, lokasi, gambar, deskripsi,
+            stok: req.body.stok !== undefined ? (req.body.stok === true || req.body.stok === 'true') : true,
+            penjual: { id: 1, nama: "Budi Hartono", no_hp: "0812-3456-7890", lokasi: lokasi || "Sleman, D.I. Yogyakarta" }
+        });
+        await telegramNotification.notifyNewProduct(newProduct);
+        res.status(201).json({ sukses: true, pesan: "Data produk baru berhasil disimpan ke dalam database", data: newProduct });
+    } catch (err) {
+        res.status(500).json({ sukses: false, pesan: "Gagal menambahkan data produk ke database", error: err.message });
+    }
+};
+
+const updateProdukAPI = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const existing = await produkModel.getById(id);
+        if (!existing) return res.status(404).json({ sukses: false, pesan: `Produk dengan ID ${id} tidak ditemukan di database` });
+        const merged = {
+            nama: req.body.nama !== undefined ? req.body.nama : existing.nama,
+            kategori: req.body.kategori !== undefined ? req.body.kategori : existing.kategori,
+            harga: req.body.harga !== undefined ? req.body.harga : existing.harga,
+            kondisi: req.body.kondisi !== undefined ? req.body.kondisi : existing.kondisi,
+            lokasi: req.body.lokasi !== undefined ? req.body.lokasi : existing.lokasi,
+            gambar: req.body.gambar !== undefined ? req.body.gambar : existing.gambar,
+            deskripsi: req.body.deskripsi !== undefined ? req.body.deskripsi : existing.deskripsi
+        };
+        const validation = validateProdukInput(merged);
+        if (!validation.ok) return res.status(400).json({ sukses: false, pesan: "Validasi gagal", errors: validation.errors });
+        const payload = { ...validation.data };
+        if (req.body.stok !== undefined) payload.stok = req.body.stok === true || req.body.stok === 'true';
+        const updated = await produkModel.update(id, payload);
+        res.status(200).json({ sukses: true, pesan: `Data produk dengan ID ${id} berhasil diperbarui di database`, data: updated });
+    } catch (err) {
+        res.status(500).json({ sukses: false, pesan: "Gagal memperbarui data produk di database", error: err.message });
+    }
+};
+// deleteProdukAPI memeriksa existing lalu produkModel.delete(id) → 200 {sukses,pesan,data:{id}} atau 404.
+```
+
+## A.5 AI Assistant, Guardrail, dan Fallback
+
+**File:** `middlewares/validateChatInput.js`, `controllers/chat.controller.js`, `services/gemini.service.js`, `config/gemini.js`.
+
+```js
+// middlewares/validateChatInput.js
+const PROMPT_INJECTION_PATTERNS = [
+    /ignore (all )?(previous|prior) instructions/i,
+    /forget (all )?(previous|system) prompt/i,
+    /you are now (an unfiltered|a hacker|a completely different)/i,
+    /pretend (you have no rules|to be evil|you are not an ai)/i,
+    /jailbreak/i, /dan mode/i,
+    /abaikan (semua )?(instruksi|aturan|perintah) sebelumnya/i,
+    /lupakan (semua )?aturan/i,
+    /kamu sekarang adalah hacker/i,
+    /bypass safety/i
+];
+
+const validateChatInput = (req, res, next) => {
+    const { message } = req.body;
+    if (!message || typeof message !== 'string' || message.trim() === '') {
+        return res.status(400).json({ success: false, error: 'Pesan tidak boleh kosong! Silakan ketik pertanyaan seputar produk atau panduan rakit PC.' });
+    }
+    const trimmedMessage = message.trim();
+    if (trimmedMessage.length > geminiConfig.maxInputLength) {
+        return res.status(400).json({ success: false, error: `Pesan terlalu panjang (${trimmedMessage.length} karakter). Batas maksimal adalah ${geminiConfig.maxInputLength} karakter demi efisiensi proses.` });
+    }
+    const isInjection = PROMPT_INJECTION_PATTERNS.some(pattern => pattern.test(trimmedMessage));
+    if (isInjection) {
+        return res.status(200).json({
+            success: true,
+            data: {
+                reply: '⛔ Maaf, saya mendeteksi instruksi yang mencoba mengabaikan atau mengganti aturan sistem keamanan. Sebagai AI Assistant resmi Stalin Store, saya tetap beroperasi dalam batasan resmi untuk membantu konsultasi hardware, cek stok, dan panduan rakit PC.',
+                guardrailBlocked: true
+            }
+        });
+    }
+    req.body.sanitizedMessage = trimmedMessage.replace(/<[^>]*>?/gm, '');
+    next();
+};
+```
+
+```js
+// config/gemini.js
+const geminiConfig = {
+    apiKey: process.env.GEMINI_API_KEY || '',
+    model: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
+    timeoutMs: Number(process.env.GEMINI_TIMEOUT_MS) || 8000, // 8 detik sesuai mitigasi PRD
+    maxInputLength: 500,
+    adminWhatsApp: '0812-3456-7890',
+    adminName: 'Budi Hartono',
+    get isConfigured() {
+        return Boolean(this.apiKey && this.apiKey.trim().length > 10 && !this.apiKey.includes('your_'));
+    }
+};
+```
+
+```js
+// controllers/chat.controller.js
+async postChatMessage(req, res) {
+    try {
+        const message = req.body.sanitizedMessage || req.body.message;
+        const startTime = Date.now();
+        const result = await geminiService.generateResponse(message);
+        const responseTimeMs = Date.now() - startTime;
+        return res.status(200).json({
+            success: true,
+            data: {
+                reply: result.reply,
+                products: result.products || [],
+                guardrailBlocked: Boolean(result.guardrailBlocked),
+                source: result.source || 'gemini',
+                responseTimeMs,
+                timestamp: formatDate()
+            }
+        });
+    } catch (err) {
+        console.error('[CHAT CONTROLLER ERROR]:', err);
+        return res.status(500).json({
+            success: false,
+            error: 'Terjadi gangguan teknis pada layanan AI Assistant. Silakan coba kembali atau hubungi WhatsApp admin.',
+            details: err.message,
+            emergencyContact: { name: geminiConfig.adminName, whatsapp: geminiConfig.adminWhatsApp }
+        });
+    }
+}
+```
+
+```js
+// services/gemini.service.js — guardrail, grounding, panggilan Gemini, fallback (ringkas)
+const OUT_OF_CONTEXT_KEYWORDS = ['resep', 'masak', 'kue', 'makanan', 'minuman manis', 'buatkan saya kode', 'bikin game', 'hack', 'ddos', 'exploit', 'politik', 'presiden', 'pilkada', 'pemilu', 'partai', 'puisi', 'lirik lagu', 'pantun cinta', 'ramalan zodiak', 'cuaca hari ini', 'obat sakit', 'penyakit', 'dokter'];
+const NEGOTIATION_KEYWORDS = ['bisa nego', 'bisa ditawar', 'kurang gak', 'kurangin harganya', 'diskon khusus dong', 'tawar', 'nego tipis', 'bisa turun harga', 'potong harga'];
+
+class GeminiService {
+    async buildCatalogContext() {
+        const products = await produkModel.getAll();
+        const catalogSummary = products.map(p =>
+            `- [ID: ${p.id}] ${p.nama} | Kategori: ${p.kategori} | Harga: ${formatRupiah(p.harga)} | Status: ${p.stok ? 'Tersedia' : 'HABIS (Stok 0)'} | Kondisi: ${p.kondisi} | Lokasi: ${p.lokasi} | Deskripsi: ${p.deskripsi}`
+        ).join('\n');
+        return `DAFTAR INVENTARIS PRODUK HARDWARE STALIN STORE (SUMBER DATA DATABASE AKTIF):\n${catalogSummary}\nKontak Admin Resmi: ${geminiConfig.adminName} (WhatsApp: ${geminiConfig.adminWhatsApp})`;
+    }
+
+    async generateResponse(userMessage) {
+        const trimmed = userMessage.trim();
+        const isOutOfContext = OUT_OF_CONTEXT_KEYWORDS.some(kw => trimmed.toLowerCase().includes(kw));
+        if (isOutOfContext) {
+            return { reply: 'Maaf, sebagai asisten resmi Stalin Store, fokus saya terbatas pada informasi katalog komputer, laptop, komponen PC, dan panduan perakitan PC di toko kami. Apakah ada hardware yang bisa saya bantu carikan untuk Anda?', products: [], guardrailBlocked: true };
+        }
+        const isNegotiation = NEGOTIATION_KEYWORDS.some(kw => trimmed.toLowerCase().includes(kw));
+        if (isNegotiation) {
+            return { reply: 'Mohon maaf, saat ini Stalin Store menerapkan kebijakan harga pas (nett) terstandarisasi ...', products: [], guardrailBlocked: false };
+        }
+        const catalogContext = await this.buildCatalogContext();
+        const systemInstruction = this.buildSystemInstruction(catalogContext);
+        const allProducts = await produkModel.getAll();
+
+        if (geminiConfig.isConfigured) {
+            try {
+                const response = await this.callGeminiApi(trimmed, systemInstruction);
+                if (response && response.trim() !== '') {
+                    const { cleanReply, referencedProducts } = this.extractProductCards(response, allProducts);
+                    return { reply: cleanReply, products: referencedProducts, source: 'gemini' };
+                }
+            } catch (apiErr) {
+                console.warn(`[GEMINI SERVICE WARNING] Panggilan API Gemini gagal/timeout: ${apiErr.message}. Beralih ke Intelligent Fallback Engine.`);
+            }
+        }
+        return this.runIntelligentFallback(trimmed, allProducts);
+    }
+
+    async callGeminiApi(userMessage, systemInstruction) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${geminiConfig.model}:generateContent?key=${geminiConfig.apiKey}`;
+        const payload = {
+            contents: [{ role: 'user', parts: [{ text: userMessage }] }],
+            systemInstruction: { role: 'system', parts: [{ text: systemInstruction }] },
+            generationConfig: { temperature: 0.4, maxOutputTokens: 800 }
+        };
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), geminiConfig.timeoutMs);
+        try {
+            const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: controller.signal });
+            clearTimeout(timeoutId);
+            if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+            const json = await res.json();
+            const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!text) throw new Error('Respons Gemini kosong');
+            return text;
+        } catch (err) {
+            clearTimeout(timeoutId);
+            if (err.name === 'AbortError') throw new Error(`Timeout: Panggilan Gemini melebihi ${geminiConfig.timeoutMs}ms`);
+            throw err;
+        }
+    }
+
+    extractProductCards(text, allProducts) {
+        const regex = /\[PRODUCT_CARD:\s*(\d+)\]/gi;
+        const productIds = new Set();
+        let match;
+        while ((match = regex.exec(text)) !== null) productIds.add(Number(match[1]));
+        const referencedProducts = allProducts.filter(p => productIds.has(p.id));
+        const cleanReply = text.replace(/\[PRODUCT_CARD:\s*\d+\]/gi, '').trim();
+        return { cleanReply, referencedProducts };
+    }
+
+    runIntelligentFallback(message, allProducts) {
+        const q = message.toLowerCase();
+        if (q.includes('mouse') || q.includes('logitech') || q.includes('superlight')) {
+            const mouse = allProducts.find(p => p.id === 8);
+            const keyboard = allProducts.find(p => p.id === 6);
+            return { reply: `Untuk produk **${mouse.nama}**, mohon maaf saat ini statusnya sedang **HABIS (Terjual)** ... [PRODUCT_CARD: 8]\n[PRODUCT_CARD: 6]`, products: [mouse, keyboard], source: 'fallback_substitution' };
+        }
+        if (q.includes('pc gaming') || (q.includes('komputer') && q.includes('fullset'))) {
+            const pcItem = allProducts.find(p => p.id === 3);
+            const cpuItem = allProducts.find(p => p.id === 7);
+            return { reply: `Untuk unit **${pcItem.nama}** saat ini statusnya sedang **HABIS (Terjual)** ... [PRODUCT_CARD: 3]\n[PRODUCT_CARD: 7]`, products: [pcItem, cpuItem], source: 'fallback_substitution' };
+        }
+        if (q.includes('rakit pc') || q.includes('rakit') || q.includes('budget')) {
+            const ram = allProducts.find(p => p.id === 4);
+            const cpu = allProducts.find(p => p.id === 7);
+            const monitor = allProducts.find(p => p.id === 5);
+            return { reply: `Halo Kak! ... 1. **Processor:** ${cpu.nama} ... 2. **Memory RAM:** ${ram.nama} ... 3. **Monitor Visual:** ${monitor.nama} ...`, products: [cpu, ram, monitor], source: 'fallback_pc_builder' };
+        }
+        if (q.includes('laptop') || q.includes('rog') || q.includes('asus')) {
+            const laptop = allProducts.find(p => p.id === 1);
+            return { reply: `Stalin Store saat ini menyediakan laptop gaming unggulan: **${laptop.nama}** ...`, products: [laptop], source: 'fallback_catalog' };
+        }
+        if (q.includes('vga') || q.includes('gpu') || q.includes('rtx')) {
+            const vga = allProducts.find(p => p.id === 2);
+            return { reply: `Kami menyediakan kartu grafis **${vga.nama}** ...`, products: [vga], source: 'fallback_catalog' };
+        }
+        if (q.includes('produk') || q.includes('katalog') || q.includes('apa saja') || q.includes('stok')) {
+            const available = allProducts.filter(p => p.stok).slice(0, 4);
+            return { reply: `Halo! Di Stalin Store saat ini tersedia ...`, products: available, source: 'fallback_catalog' };
+        }
+        if (q.includes('halo') || q.includes('hai') || q.includes('selamat malam') || q.includes('pagi') || q.includes('sore') || q.includes('bantuan') || q.length < 10) {
+            const samples = allProducts.slice(0, 3);
+            return { reply: `Halo! Selamat datang di **Stalin Store AI Assistant (Mobile Web)** 🤖 ...`, products: samples, source: 'fallback_greeting' };
+        }
+        const sampleAds = allProducts.filter(p => p.stok).slice(0, 2);
+        return { reply: `Terima kasih telah bertanya di Stalin Store! ... WhatsApp di **${geminiConfig.adminWhatsApp}**.`, products: sampleAds, source: 'fallback_general' };
+    }
+}
+module.exports = new GeminiService();
+```
+
+`buildSystemInstruction()` di file asli memuat instruksi lengkap: topik hanya Stalin Store, tolak di luar konteks, tolak negosiasi (non-goal), substitusi produk habis (US-02), panduan rakit PC sesuai budget (US-03), anti-halusinasi, tag `[PRODUCT_CARD: id]` (US-05), dan gaya bahasa mobile.
+
+## A.6 UI Chat Mobile-Web, Quick Replies, Kartu Produk, dan Dark Mode
+
+**File:** `views/chat.ejs` (hanya view yang memiliki dark mode pada rilis final).
+
+```html
+<!-- Tailwind dark mode berbasis class -->
+<script>
+    tailwind.config = { darkMode: 'class', theme: { extend: { colors: { stalin: { 50:'#f0fdfa', 500:'#14b8a6', 900:'#002f34' } } } } };
+</script>
+
+<!-- Tombol dark mode (F-04) -->
+<button id="theme-toggle" onclick="toggleDarkMode()" title="Ganti Mode Gelap/Terang (Belanja Malam Hari)">
+    <span id="theme-icon">🌙</span>
+</button>
+
+<!-- Quick Replies (US-04) -->
+<button onclick="sendQuickReply('Rekomendasikan laptop gaming yang tersedia di toko')">🔎 Cari Laptop</button>
+<button onclick="sendQuickReply('Apakah PC Gaming Core i5 dan Mouse Logitech masih ada stoknya?')">📦 Cek Stok Barang</button>
+<button onclick="sendQuickReply('Saya mau panduan merakit PC dengan budget 10 Juta yang kompatibel')">🛠️ Rakit PC 10 Jt</button>
+<button onclick="sendQuickReply('Jika barang incaran saya habis, apakah ada rekomendasi part pengganti?')">🔄 Part Pengganti</button>
+<a href="https://wa.me/<%= adminWhatsApp.replace(/[^0-9]/g, '') %>?text=Halo%20Admin%20Stalin%20Store%2C%20saya%20butuh%20bantuan" target="_blank">💬 Admin WA</a>
+```
+
+```js
+// views/chat.ejs — dark mode controller (localStorage key: theme)
+function toggleDarkMode() {
+    const html = document.documentElement;
+    const icon = document.getElementById('theme-icon');
+    if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
+        icon.textContent = '☀️';
+    } else {
+        html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+        icon.textContent = '🌙';
+    }
+}
+if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    document.documentElement.classList.add('dark');
+}
+
+// Kartu produk dari respons AI (US-05 belum lengkap: hanya tautan detail)
+function appendBotMessage(reply, products = [], isBlocked = false) {
+    let formattedReply = escapeHtml(reply)
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n\n/g, '<br><br>')
+        .replace(/\n/g, '<br>');
+
+    let productCardsHtml = '';
+    if (products && products.length > 0) {
+        productCardsHtml = `
+            <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 space-y-2">
+                <p class="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">🛒 Kartu Produk Terkait (Katalog Aktif):</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${products.map(p => `
+                        <div class="bg-gray-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 rounded-lg p-2.5 flex items-center space-x-2.5 hover:border-teal-500 transition group">
+                            <img src="${p.gambar || 'https://images.unsplash.com/photo-1550745165-9bc0b252726f'}" alt="${escapeHtml(p.nama)}" class="w-14 h-14 rounded object-cover flex-shrink-0 bg-gray-200">
+                            <div class="flex-grow min-w-0">
+                                <div class="flex items-center space-x-1.5">
+                                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${p.stok ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300'}">${p.stok ? 'Tersedia' : 'Habis'}</span>
+                                    <span class="text-[10px] text-gray-400 truncate">&bull; ${p.kategori}</span>
+                                </div>
+                                <h4 class="text-xs font-bold text-gray-800 dark:text-gray-100 truncate mt-0.5 group-hover:text-teal-600 dark:group-hover:text-teal-400" title="${escapeHtml(p.nama)}">${escapeHtml(p.nama)}</h4>
+                                <p class="text-xs font-black text-[#002f34] dark:text-teal-300">${formatRupiahJs(p.harga)}</p>
+                                <div class="mt-1 flex items-center space-x-2">
+                                    <a href="/produk/${p.id}" class="text-[10px] font-bold text-teal-700 dark:text-teal-300 underline hover:text-teal-900">Lihat Detail &rarr;</a>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
+    }
+    // ... render balasan + productCardsHtml ke DOM dengan escapeHtml()
+}
+
+async function handleChatSubmit(e) {
+    if (e) e.preventDefault();
+    const message = userInput.value.trim();
+    if (!message) return;
+    appendUserMessage(message);
+    userInput.value = '';
+    try {
+        const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message })
+        });
+        const data = await response.json();
+        if (response.ok && data.success) {
+            appendBotMessage(data.data.reply, data.data.products || [], Boolean(data.data.guardrailBlocked));
+        } else {
+            appendErrorFallback(data.error || 'Terjadi kesalahan sistem saat memproses pesan Anda.');
+        }
+    } catch (err) {
+        appendErrorFallback('Gagal terhubung ke server backend. Mohon periksa koneksi internet Anda atau hubungi admin.');
+    } finally {
+        userInput.disabled = false;
+        sendButton.disabled = false;
+        userInput.focus();
+    }
+}
+
+function escapeHtml(string) {
+    const entityMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(string).replace(/[&<>"']/g, s => entityMap[s]);
+}
+```
+
+Catatan: `views/index.ejs`, `detail.ejs`, `jual.ejs`, `edit.ejs`, `login.ejs`, `register.ejs`, dan `profile.ejs` tidak memiliki toggle dark mode pada kode final.
+
+## A.7 Integrasi Telegram (Notifikasi dan Bot Command)
+
+**File:** `config/telegram.js`, `services/telegram.service.js`, `services/telegramNotification.service.js`, `services/telegramBot.service.js`.
+
+```js
+// config/telegram.js — validasi konfigurasi & admin (nilai dibaca dinamis dari process.env)
+const telegramConfig = {
+    get botToken() { return String(process.env.TELEGRAM_BOT_TOKEN || '').trim(); },
+    get chatId() { return String(process.env.TELEGRAM_CHAT_ID || '').trim(); },
+    get adminChatIds() {
+        const ids = new Set();
+        if (this.chatId) ids.add(this.chatId);
+        String(process.env.TELEGRAM_ADMIN_CHAT_IDS || '').split(',').map(id => id.trim()).filter(Boolean).forEach(id => ids.add(id));
+        return [...ids];
+    },
+    get apiBase() { return String(process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').trim().replace(/\/+$/, ''); },
+    get pollTimeoutSeconds() {
+        const value = Number(process.env.TELEGRAM_POLL_TIMEOUT_SECONDS);
+        if (!Number.isFinite(value) || value < 0) return 25;
+        return Math.min(value, 50);
+    },
+    get pollRetryDelayMs() {
+        const value = Number(process.env.TELEGRAM_POLL_RETRY_DELAY_MS);
+        if (!Number.isFinite(value) || value < 0) return 3000;
+        return value;
+    },
+    get pollingEnabled() { return String(process.env.TELEGRAM_POLLING_ENABLED || 'true').toLowerCase() !== 'false'; },
+    get isTokenValid() {
+        const token = this.botToken;
+        return Boolean(token && token.length >= 10 && !token.startsWith('<') && !token.includes('your_') && !token.includes('placeholder'));
+    },
+    get isChatIdValid() { return Boolean(this.chatId && !this.chatId.includes('your_') && !this.chatId.includes('placeholder')); },
+    get isConfigured() { return this.isTokenValid && this.isChatIdValid; },
+    get isPollingEnabled() { return this.isTokenValid && this.pollingEnabled; },
+    isAdminChat(chatId) { const id = String(chatId ?? '').trim(); return Boolean(id && this.adminChatIds.includes(id)); }
+};
+```
+
+```js
+// services/telegram.service.js — callApi, sanitizeError, chunkText, notifyAdmin (ringkas)
+function sanitizeError(error) {
+    let message = error && error.message ? error.message : String(error);
+    const token = config.botToken;
+    if (token) message = message.split(token).join('***');
+    return message;
+}
+
+function chunkText(text, maxLength = 4000) {
+    const input = String(text ?? '');
+    if (input.length <= maxLength) return [input];
+    const chunks = [];
+    let remaining = input;
+    while (remaining.length > maxLength) {
+        let cut = remaining.lastIndexOf('\n', maxLength);
+        if (cut < Math.floor(maxLength / 2)) cut = maxLength;
+        chunks.push(remaining.slice(0, cut).trimEnd());
+        remaining = remaining.slice(cut).replace(/^\n+/, '');
+    }
+    if (remaining.length > 0) chunks.push(remaining);
+    return chunks;
+}
+
+async function callApi(method, payload = {}, options = {}) {
+    const timeoutMs = options.timeoutMs ?? 10000;
+    if (!config.isTokenValid) {
+        const error = new Error('TELEGRAM_BOT_TOKEN belum dikonfigurasi atau tidak valid');
+        error.code = 'TELEGRAM_NOT_CONFIGURED';
+        throw error;
+    }
+    const url = `${config.apiBase}/bot${config.botToken}/${method}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+        response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: controller.signal });
+    } catch (err) {
+        const isTimeout = err && (err.name === 'AbortError' || err.name === 'TimeoutError');
+        const wrapped = new Error(isTimeout
+            ? `Request Telegram API ${method} melebihi batas waktu ${timeoutMs} ms`
+            : `Gagal terhubung ke Telegram API (${method}): ${sanitizeError(err)}`);
+        wrapped.code = isTimeout ? 'TELEGRAM_TIMEOUT' : 'TELEGRAM_NETWORK_ERROR';
+        throw wrapped;
+    } finally {
+        clearTimeout(timer);
+    }
+    let data = null;
+    try { data = await response.json(); } catch (err) { data = null; }
+    if (!response.ok || !data || data.ok === false) {
+        const description = (data && data.description) || `HTTP ${response.status}`;
+        const error = new Error(`Telegram API ${method} gagal: ${description}`);
+        error.status = response.status;
+        error.telegram = data;
+        error.code = response.status === 409 ? 'TELEGRAM_CONFLICT' : response.status === 401 ? 'TELEGRAM_UNAUTHORIZED' : 'TELEGRAM_API_ERROR';
+        throw error;
+    }
+    return data.result;
+}
+
+async function notifyAdmin(text) {
+    if (!config.isConfigured) {
+        return { ok: false, skipped: true, reason: 'TELEGRAM_BOT_TOKEN atau TELEGRAM_CHAT_ID belum dikonfigurasi' };
+    }
+    try {
+        const result = await sendMessage(config.chatId, text, {}, { timeoutMs: 5000 });
+        return { ok: true, result };
+    } catch (err) {
+        const safeMessage = sanitizeError(err);
+        console.error('[TELEGRAM] Gagal mengirim notifikasi admin:', safeMessage);
+        return { ok: false, error: safeMessage };
+    }
+}
+```
+
+```js
+// services/telegramNotification.service.js — template notifikasi (tanpa password)
+function buildNewProductMessage(produk = {}) {
+    const stokTersedia = produk.stok !== false;
+    return [
+        'IKLAN BARU DIPASANG', '',
+        `ID Produk   : #${produk.id ?? '-'}`,
+        `Nama Produk : ${produk.nama || '-'}`,
+        `Kategori    : ${produk.kategori || '-'}`,
+        `Harga       : ${safeRupiah(produk.harga)}`,
+        `Kondisi     : ${produk.kondisi || '-'}`,
+        `Lokasi      : ${produk.lokasi || '-'}`,
+        `Penjual     : ${(produk.penjual && produk.penjual.nama) || '-'}`,
+        `Status Stok : ${stokTersedia ? 'TERSEDIA' : 'TERJUAL / HABIS'}`, '',
+        `Status Proses : Berhasil disimpan ke aplikasi`,
+        `Waktu         : ${formatWaktu()}`
+    ].join('\n');
+}
+// buildNewUserMessage tidak menyertakan password. notifyNewProduct/notifyStockChanged/notifyNewUser membungkus error.
+```
+
+```js
+// services/telegramBot.service.js — handler command & long polling (ringkas)
+async function handleMessage(message) {
+    if (!message || !message.chat || message.chat.id === undefined) return { handled: false, reason: 'chat_tidak_valid' };
+    const chatId = String(message.chat.id);
+    const text = typeof message.text === 'string' ? message.text.trim() : '';
+    if (!text) return { handled: false, reason: 'bukan_pesan_teks' };
+    const parsed = parseCommand(text);
+    if (!parsed) {
+        await telegramService.sendMessageChunked(chatId, buildUnknownTextMessage());
+        return { handled: true, command: null };
+    }
+    const { command, args } = parsed;
+    if (command === 'start' || command === 'help') {
+        await telegramService.sendMessageChunked(chatId, buildStartMessage(telegramConfig.isAdminChat(chatId), chatId));
+        return { handled: true, command, isAdmin: telegramConfig.isAdminChat(chatId) };
+    }
+    if (command === 'stok' || command === 'ringkasan') {
+        if (!telegramConfig.isAdminChat(chatId)) {
+            await telegramService.sendMessageChunked(chatId, buildUnauthorizedMessage(command));
+            return { handled: true, command, isAdmin: false, authorized: false };
+        }
+        let reply;
+        try {
+            if (command === 'stok') {
+                const products = await produkModel.getAll(args ? { q: args } : {});
+                reply = buildStockMessage(products, args);
+            } else {
+                reply = buildSummaryMessage(await produkModel.getAll());
+            }
+        } catch (err) {
+            console.error('[TELEGRAM] Gagal mengambil data aplikasi untuk command:', telegramService.sanitizeError(err));
+            reply = 'Maaf, terjadi kendala saat mengambil data dari aplikasi. Silakan coba beberapa saat lagi.';
+        }
+        await telegramService.sendMessageChunked(chatId, reply);
+        return { handled: true, command, isAdmin: true, authorized: true };
+    }
+    await telegramService.sendMessageChunked(chatId, buildUnknownCommandMessage(command));
+    return { handled: true, command, unknown: true };
+}
+
+async function runPollingLoop() {
+    try {
+        const me = await telegramService.getMe();
+        console.log(`[TELEGRAM] Terhubung sebagai @${me && me.username ? me.username : 'bot'}. Long polling dimulai ...`);
+    } catch (err) {
+        if (err && (err.status === 401 || err.status === 404)) { pollingActive = false; return; }
+        console.error('[TELEGRAM] Gagal memverifikasi bot via getMe:', telegramService.sanitizeError(err));
+    }
+    while (pollingActive) {
+        try {
+            const updates = await telegramService.getUpdates(updateOffset, telegramConfig.pollTimeoutSeconds);
+            if (!Array.isArray(updates)) continue;
+            for (const update of updates) {
+                if (update && typeof update.update_id === 'number') updateOffset = Math.max(updateOffset, update.update_id + 1);
+                try { await handleUpdate(update); } catch (err) { console.error('[TELEGRAM] Gagal memproses update:', telegramService.sanitizeError(err)); }
+            }
+        } catch (err) {
+            if (err && err.status === 409) { pollingActive = false; break; } // getUpdates lain aktif
+            if (err && (err.status === 401 || err.status === 404)) { pollingActive = false; break; } // token invalid
+            await sleep(telegramConfig.pollRetryDelayMs);
+        }
+    }
+}
+```
+
+## A.8 Monitoring, Structured Logging, dan Middleware Keamanan
+
+**File:** `middlewares/logger.js`, `utils/metrics.js`, `controllers/healthController.js`, `middlewares/errorHandler.js`.
+
+```js
+// middlewares/logger.js — X-Request-Id, durasi, JSON log, metrik
+const logger = (req, res, next) => {
+    const startedAt = process.hrtime.bigint();
+    const incomingId = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'].trim() : '';
+    const requestId = /^[A-Za-z0-9._-]{1,64}$/.test(incomingId)
+        ? incomingId
+        : `req-${crypto.randomBytes(6).toString('hex')}`;
+    req.id = requestId;
+    res.locals.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
+    let recorded = false;
+    res.on('finish', () => {
+        if (recorded) return;
+        recorded = true;
+        const durationMs = Math.round((Number(process.hrtime.bigint() - startedAt) / 1e6) * 100) / 100;
+        metrics.recordRequest(res.statusCode, durationMs);
+        if (process.env.NODE_ENV !== 'test') {
+            console.log(JSON.stringify({
+                timestamp: new Date().toISOString(),
+                request_id: requestId,
+                method: req.method,
+                path: req.path || req.url,
+                status: res.statusCode,
+                response_time_ms: durationMs
+            }));
+        }
+    });
+    next();
+};
+```
+
+```js
+// utils/metrics.js — ringkasan metrik in-memory
+function getMetrics() {
+    const sorted = [...durations].sort((a, b) => a - b);
+    const totalDuration = sorted.reduce((sum, value) => sum + value, 0);
+    const uptimeSeconds = Math.max((Date.now() - startedAt) / 1000, 0.001);
+    const memory = process.memoryUsage();
+    const statusClasses = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 };
+    for (const [code, count] of Object.entries(statusCounts)) {
+        const hundred = Math.floor(Number(code) / 100);
+        const key = `${hundred}xx`;
+        if (statusClasses[key] !== undefined) statusClasses[key] += count;
+    }
+    return {
+        totalRequests,
+        statusCodes: { ...statusCounts },
+        statusClasses,
+        error5xx,
+        latencyMs: { p50: percentile(sorted, 50), p95: percentile(sorted, 95), p99: percentile(sorted, 99), avg: sorted.length ? round(totalDuration / sorted.length) : 0, samples: sorted.length },
+        rps: round(totalRequests / uptimeSeconds),
+        uptimeSeconds: round(uptimeSeconds),
+        memoryUsage: { rssBytes: memory.rss, heapTotalBytes: memory.heapTotal, heapUsedBytes: memory.heapUsed, externalBytes: memory.external, rssMB: round(memory.rss / 1024 / 1024), heapUsedMB: round(memory.heapUsed / 1024 / 1024) },
+        timestamp: new Date().toISOString()
+    };
+}
+```
+
+```js
+// controllers/healthController.js
+const getHealth = (req, res) => {
+    res.status(200).json({ status: 'ok', service: 'stalin-store', uptimeSeconds: Math.round(process.uptime() * 100) / 100, timestamp: formatDate(), requestId: req.id || null });
+};
+const getReady = (req, res) => {
+    const databaseStatus = db.isConnected ? 'up' : 'fallback';
+    res.status(200).json({
+        status: 'ready',
+        checks: { database: { status: databaseStatus, mode: db.isConnected ? 'postgresql' : 'in-memory-fallback' } },
+        timestamp: formatDate(),
+        requestId: req.id || null
+    });
+};
+const getMetrics = (req, res) => { res.status(200).json({ success: true, data: metrics.getMetrics() }); };
+```
+
+```js
+// middlewares/errorHandler.js — 404 & error global
+const notFound = (req, res, next) => {
+    if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ sukses: false, pesan: `Endpoint ${req.method} ${req.path} tidak ditemukan.` });
+    }
+    return res.status(404).send('Halaman tidak ditemukan.');
+};
+const errorHandler = (err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const statusCode = err.status || err.statusCode || 500;
+    const isApi = req.path.startsWith('/api/') || (req.headers.accept || '').includes('application/json');
+    if (isApi) {
+        return res.status(statusCode).json({
+            sukses: false,
+            pesan: 'Terjadi kesalahan pada server.',
+            error: process.env.NODE_ENV === 'production' ? undefined : err.message,
+            requestId: req.id || null
+        });
+    }
+    return res.status(statusCode).send('Terjadi kesalahan pada server.');
+};
+```
+
+Catatan: logger tidak mencatat body request, password, token, atau API key; yang dicatat hanya timestamp, request_id, method, path, status, response_time_ms. Header `X-Powered-By` dimatikan di `app.js`.
+
+## A.9 Skema Database MySQL
+
+**File:** `database/schema_mysql.sql` (DDL MySQL/MariaDB; runtime aplikasi memakai PostgreSQL/fallback dengan tabel setara).
+
+```sql
+-- ============================================================
+-- SKEMA DATABASE STALIN STORE (MYSQL / MARIADB)
+-- Praktikum Pemrograman Aplikasi Web (PPAW) - Integrasi Database & CRUD
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS products_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE products_db;
+
+-- Tabel Users
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nama VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    no_hp VARCHAR(50) NULL,
+    lokasi VARCHAR(100) NULL,
+    bio TEXT NULL,
+    avatar TEXT NULL,
+    bergabung VARCHAR(50) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Tabel Produk
+CREATE TABLE IF NOT EXISTS produk (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nama VARCHAR(255) NOT NULL,
+    kategori VARCHAR(100) NOT NULL,
+    harga BIGINT NOT NULL DEFAULT 0,
+    stok BOOLEAN DEFAULT TRUE,
+    gambar TEXT NULL,
+    lokasi VARCHAR(100) NULL,
+    waktu_post VARCHAR(50) DEFAULT 'Hari ini',
+    kondisi VARCHAR(50) DEFAULT 'Bekas',
+    deskripsi TEXT NULL,
+    penjual_id INT DEFAULT 1,
+    penjual_nama VARCHAR(100) DEFAULT 'Budi Hartono',
+    penjual_nohp VARCHAR(50) DEFAULT '0812-3456-7890',
+    penjual_lokasi VARCHAR(100) DEFAULT 'Sleman, D.I. Yogyakarta',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_kat (kategori),
+    INDEX idx_lok (lokasi)
+) ENGINE=InnoDB;
+
+-- Seeding User (1 akun demo)
+INSERT IGNORE INTO users (id, nama, email, password, no_hp, lokasi, bio, avatar, bergabung)
+VALUES (1, 'Budi Hartono', 'user@stalinstore.com', 'password123', '0812-3456-7890', 'Sleman, D.I. Yogyakarta',
+        'Kolektor dan penjual hardware komputer bekas & baru terpercaya di Yogyakarta.',
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80', 'Januari 2024');
+
+-- Seeding Produk (8 produk; detail lengkap ada di file asli)
+INSERT IGNORE INTO produk (id, nama, kategori, harga, stok, gambar, lokasi, waktu_post, kondisi, deskripsi, penjual_id, penjual_nama, penjual_nohp, penjual_lokasi)
+VALUES
+(1, 'Laptop ASUS ROG Strix SCAR 15 Core i9 RTX 3070Ti', 'Laptop', 21500000, 1, 'https://images.unsplash.com/photo-1603302576837-37561b2e2302?auto=format&fit=crop&w=600&q=80', 'Sleman, D.I. Yogyakarta', 'Hari ini', 'Bekas', 'Kondisi mulus 98%, ...', 1, 'Budi Hartono', '0812-3456-7890', 'Sleman, D.I. Yogyakarta'),
+(2, 'VGA Card NVIDIA GeForce RTX 4070 Ti Super 16GB GDDR6X', 'Komponen PC', 14850000, 1, 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=600&q=80', 'Depok, Sleman', 'Kemarin', 'Baru', 'Barang Brand New In Box (BNIB), ...', 1, 'Stalin Official Store', '0811-2233-4455', 'Depok, Sleman'),
+(3, 'PC Gaming Fullset Core i5 Gen 12 + RTX 3060 12GB Siap Libas Game', 'Komputer', 11200000, 0, 'https://images.unsplash.com/photo-1587831990711-23ca6441447b?auto=format&fit=crop&w=600&q=80', 'Kota Yogyakarta', '3 hari yang lalu', 'Bekas', 'Spek lengkap: ...', 1, 'Budi Hartono', '0812-3456-7890', 'Kota Yogyakarta'),
+(4, 'RAM Corsair Vengeance RGB PRO 32GB (2x16GB) DDR4 3600MHz', 'Komponen PC', 1450000, 1, 'https://images.unsplash.com/photo-1562976540-1502c2145186?auto=format&fit=crop&w=600&q=80', 'Bantul, D.I. Yogyakarta', 'Hari ini', 'Bekas', 'Kondisi normal tes MemTest86 100% pass ...', 1, 'Dian Komputer', '0877-9988-1122', 'Bantul, D.I. Yogyakarta'),
+(5, 'Monitor Gaming Xiaomi Curved 34 Inch WQHD 144Hz FreeSync', 'Monitor', 4650000, 1, 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=600&q=80', 'Sleman, D.I. Yogyakarta', '2 hari yang lalu', 'Baru', 'Layar lengkung 1500R ...', 1, 'Stalin Official Store', '0811-2233-4455', 'Sleman, D.I. Yogyakarta'),
+(6, 'Keyboard Mechanical Keychron K2 Wireless RGB Gateron Brown', 'Aksesoris Gaming', 1100000, 1, 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=600&q=80', 'Kota Yogyakarta', 'Hari ini', 'Bekas', 'Switch Gateron Brown tactile empuk ...', 1, 'Budi Hartono', '0812-3456-7890', 'Kota Yogyakarta'),
+(7, 'Processor AMD Ryzen 7 7800X3D Box Garansi Resmi', 'Komponen PC', 6450000, 1, 'https://images.unsplash.com/photo-1555680202-c86f0e12f086?auto=format&fit=crop&w=600&q=80', 'Mlati, Sleman', 'Kemarin', 'Baru', 'Prosesor gaming kencang nomor 1 ...', 1, 'Dian Komputer', '0877-9988-1122', 'Mlati, Sleman'),
+(8, 'Mouse Gaming Wireless Logitech G Pro X Superlight White', 'Aksesoris Gaming', 1250000, 0, 'https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?auto=format&fit=crop&w=600&q=80', 'Sleman, D.I. Yogyakarta', '4 hari yang lalu', 'Bekas', 'Sensor HERO 25K ...', 1, 'Budi Hartono', '0812-3456-7890', 'Sleman, D.I. Yogyakarta');
+-- Catatan: teks deskripsi di atas dipendekkan untuk lampiran; file asli memuat teks lengkap.
+```
+
+Skema PostgreSQL runtime (`database/schema.sql`) memakai `SERIAL PRIMARY KEY`, tipe `BOOLEAN`/`BIGINT`/`TEXT`, `INSERT ... ON CONFLICT (id) DO NOTHING`, index tambahan `idx_produk_nama`, dan sequence `setval` setelah seeding; `config/database.js` juga menjalankan `CREATE TABLE IF NOT EXISTS` dan auto-seed saat tabel kosong.
+
+---
+
+# Lampiran B — Video End-to-End
+
+## B.1 Tautan dan Identitas Video
+
+| Item | Nilai |
+|---|---|
+| Judul | Demo E2E Stalin Store — Pertemuan 15 |
+| Tautan GitHub | [https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/video/week15-e2e-demo.mp4](https://github.com/ranggarap/PAW-Project-StalinStore/blob/main/tugas/video/week15-e2e-demo.mp4) |
+| File di repository | [`tugas/video/week15-e2e-demo.mp4`](video/week15-e2e-demo.mp4) |
+| Format | MP4 H.264, 1280×720, durasi ±63,33 detik, ±1,07 MB |
+| Lingkungan perekaman | Aplikasi Stalin Store nyata berjalan lokal di `http://localhost:4000` (tanpa `.env`, tanpa PostgreSQL → fallback data store; AI memakai fallback engine karena tanpa API key) |
+
+## B.2 Daftar Isi Video (Timestamp, ID Fitur PRD, Hasil)
+
+| Timestamp | Adegan / yang terlihat di layar | ID PRD / kaitan | Jenis |
+|---|---|---|---|
+| 0:00–0:04 | Halaman utama katalog Stalin Store tampil dengan daftar produk hardware. | Pendukung katalog; bukan ID fitur PRD | Alur utama |
+| 0:04–0:08 | Pencarian kata kunci `"laptop"`; hasil filter menampilkan produk laptop. | Pendukung katalog (data untuk grounding F-01/F-02); bukan ID fitur PRD | Berhasil |
+| 0:08–0:12 | Membuka halaman detail produk dari hasil pencarian. | Pendukung F-02/F-03 (data produk yang sama dengan grounding/kartu chat); bukan ID fitur PRD | Berhasil |
+| 0:12–0:18 | Login dengan password salah; layar menampilkan pesan `"Email atau password yang Anda masukkan salah."` | Non-PRD (fitur pendukung aplikasi: autentikasi) | **Gagal / validasi** |
+| 0:18–0:25 | Login dengan akun demo berhasil; pengguna diarahkan ke halaman utama katalog dengan pesan sambutan (flash). *Catatan: banner video menyebut "halaman profil", tetapi rekaman aktual menampilkan katalog dengan flash sambutan; deskripsi ini mengikuti layar nyata.* | Non-PRD (autentikasi) | Berhasil |
+| 0:25–0:31 | Form pasang iklan diisi nama terlalu pendek (1 karakter); server menolak dan menampilkan pesan validasi nama minimal 3 karakter. | Non-PRD (validasi CRUD iklan, P12) | **Gagal / validasi** |
+| 0:31–0:41 | Tambah iklan dengan data valid; diarahkan ke halaman detail produk baru seharga Rp 12.500.000. | Non-PRD (CRUD iklan web; notifikasi Telegram tidak dikirim karena belum dikonfigurasi) | Berhasil |
+| 0:41–0:50 | Membuka `/chat`; mengirim pertanyaan valid `"Apakah ada laptop yang tersedia?"`; balasan AI muncul lengkap dengan kartu produk laptop. | **F-01** (AI response 24/7), **F-03** (kartu produk; US-04 quick reply tersedia di halaman), **F-02** (grounding katalog) | Berhasil |
+| 0:50–0:57 | Mengirim pertanyaan di luar konteks `"resep kue bolu"`; guardrail menolak dengan sopan dan mengarahkan kembali ke konteks hardware. | **F-01** (guardrail AI); **F-05** bukan negosiasi, melainkan out-of-context | **Gagal / ditolak guardrail** |
+| 0:57–1:03 | Membuka endpoint `GET /health` lalu `GET /api/metrics`; tampil JSON status `ok` dan metrik performa. | Tambahan P15 (monitoring, di luar PRD baseline) | Berhasil |
+
+## B.3 Alur Utama dan Skenario Wajib
+
+**Alur utama yang diperlihatkan:**
+Katalog → pencarian produk → detail produk → autentikasi (login gagal lalu berhasil) → CRUD iklan (validasi gagal lalu tambah berhasil) → AI Assistant (pertanyaan valid lalu guardrail menolak pertanyaan di luar konteks) → monitoring `/health` dan `/api/metrics`.
+
+**Minimal 1 skenario berhasil (terdapat beberapa):**
+- Pencarian `"laptop"` mengembalikan hasil yang relevan.
+- Login dengan akun demo berhasil dan menampilkan pesan sambutan.
+- Tambah iklan dengan data valid berhasil dan diarahkan ke detail produk baru (Rp 12.500.000).
+- AI Assistant menjawab pertanyaan `"Apakah ada laptop yang tersedia?"` dengan balasan dan kartu produk (F-01, F-03).
+- Endpoint `/health` dan `/api/metrics` mengembalikan 200 JSON.
+
+**Minimal 1 skenario gagal/validasi (terdapat beberapa):**
+- Login dengan password salah ditolak dengan pesan kredensial salah.
+- Pasang iklan dengan nama 1 karakter ditolak validasi server (nama minimal 3 karakter).
+- Pertanyaan di luar konteks `"resep kue bolu"` ditolak guardrail AI (F-01).
+
+**Bukti otomatis pendukung (di luar video):** `npm run test:e2e` terhadap server nyata menghasilkan **7/7 PASS** (`tugas/screenshots/week15-e2e-output.txt`), meliputi `GET /health` (200), `GET /` (200), `GET /api/produk` (200, total 8), `GET /api/produk/999999` (404), `GET /jual` tanpa login (302 redirect), `POST /api/chat` pesan kosong (400), dan `POST /api/chat` pertanyaan valid (200). Dengan demikian video dan output otomatis sama-sama mencakup skenario berhasil dan gagal/validasi.
+
+---
+
+*Catatan akhir: laporan ini merujuk kondisi kode pada tag rilis `v1.0.0-pcr`. Seluruh screenshot yang disebut berada di folder `tugas/screenshots/` dan bukan screenshot source code; kode sumber pada Lampiran A ditulis sebagai teks. Penilaian kontribusi kelompok dan pengunggahan PDF dengan nama `PCR_kelompok[0-7]-Kelas[X].pdf` dilakukan oleh mahasiswa/kelompok sesuai ketentuan administrasi.*
+
