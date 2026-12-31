@@ -140,3 +140,321 @@ Model SDLC yang digunakan: **Iterative and Incremental (Agile-inspired)**.
 | Deployment / Operation | Dijalankan lokal/standalone (`npm start`), PostgreSQL opsional dengan fallback in-memory; monitoring `/health`, `/ready`, `/api/metrics` dan structured log. **Tidak ada hosting produksi.** | `README.md`, `middlewares/logger.js`, `controllers/healthController.js` |
 
 ---
+
+# 2. Implement
+
+## 2.1 Ringkasan Implementasi
+
+Aplikasi adalah monolit **Express 5 + EJS (MVC)** dengan dua lapisan akses data: **PostgreSQL (`pg`)** bila tersambung dan **in-memory data store** sebagai fallback otomatis ketika PostgreSQL tidak tersedia. Skema MySQL/MariaDB disediakan sebagai artefak DDL (`database/schema_mysql.sql`), sedangkan driver runtime yang dipakai adalah `pg` dengan skema setara (`database/schema.sql`). Tidak ada framework frontend terpisah; halaman memakai EJS + Tailwind CDN dan JavaScript vanilla.
+
+Modul utama:
+
+| Lapisan | File | Tanggung jawab |
+|---|---|---|
+| Bootstrap | `app.js`, `config/` | Memuat `.env`, Express, session, logger, route, 404/error handler, koneksi DB, menjalankan Telegram polling |
+| Route | `routes/index.js`, `routes/chat.routes.js` | Web, REST API, monitoring, AI Assistant |
+| Controller | `controllers/mainController.js`, `authController.js`, `chat.controller.js`, `healthController.js` | Menangani request/response web & JSON |
+| Model | `models/produkModel.js`, `models/userModel.js` | Query parameterized PostgreSQL + fallback in-memory |
+| Service | `services/gemini.service.js`, `telegram*.service.js` | AI Gemini/fallback, notifikasi & bot Telegram |
+| Middleware | `middlewares/auth.js`, `logger.js`, `errorHandler.js`, `validateChatInput.js` | Session/auth, request ID + JSON log + metrik, 404/error, guardrail chat |
+| Utilitas | `utils/validator.js`, `formatter.js`, `metrics.js` | Validasi/sanitasi, format Rupiah/tanggal/row, metrik in-memory |
+| View | `views/*.ejs` (8 halaman) | Katalog, detail, jual, edit, login, register, profile, chat |
+
+## 2.2 Kontrak API
+
+Konvensi umum:
+- **Web** mengembalikan HTML (EJS) atau redirect `302`; form dikirim `application/x-www-form-urlencoded` (didukung juga `application/json` oleh parser body).
+- **REST API** memakai JSON. Respons sukses produk memakai field Bahasa Indonesia `sukses`, `pesan`, `data`; endpoint AI memakai `success`, `data`/`error`.
+- **Hak akses**: autentikasi web memakai cookie session `stalin_session` (HttpOnly, SameSite=Lax) dan middleware `requireAuth`. Jika belum login, `requireAuth` mengembalikan `302` ke `/login?redirect=<originalUrl>`. **REST API produk dan API monitoring pada kode saat ini bersifat publik tanpa middleware autentikasi** — ini dicatat sebagai keterbatasan keamanan.
+- Setiap respons melewati middleware logger dan menyertakan header **`X-Request-Id`** (nilai dari klien diterima bila cocok `^[A-Za-z0-9._-]{1,64}$`, selain itu dibuat `req-<hex>`).
+- Endpoint `/api/*` yang tidak ada mengembalikan JSON `404 { "sukses": false, "pesan": "Endpoint ... tidak ditemukan." }`; path web yang tidak ada mengembalikan teks `404 Halaman tidak ditemukan.`
+
+### 2.2.1 Endpoint Web (HTML)
+
+| Method | Path | Request | Response | Status | Hak akses |
+|---|---|---|---|---|---|
+| GET | `/` | Query opsional: `q`, `kategori`, `lokasi` | HTML halaman katalog (`index.ejs`), produk terfilter | 200; 500 teks jika error | Publik |
+| GET | `/produk/:id` | Param `id` | HTML detail produk (`detail.ejs`); jika tidak ada → render `index.ejs` katalog | 200; 404 (produk tidak ada); 500 teks | Publik |
+| GET | `/jual` | — | HTML form pasang iklan (`jual.ejs`) | 200; 302 ke `/login?redirect=/jual` bila belum login | Wajib login |
+| POST | `/jual` | Form: `nama` (wajib), `kategori` (wajib), `harga` (wajib), `kondisi` (wajib), `lokasi`, `gambar`, `deskripsi` | Redirect ke `/produk/:id` produk baru + flash sukses; jika validasi gagal render `jual.ejs` + pesan error | 302; 400 (validasi); 500 (render error); 302 login bila belum login | Wajib login |
+| GET | `/produk/:id/edit` | Param `id` | HTML form edit (`edit.ejs`) | 200; 302 ke `/` jika produk tidak ada; 302 login | Wajib login |
+| POST | `/produk/:id/edit` | Form: field produk + `stok` (`true`/`on` dianggap tersedia) | Redirect ke `/produk/:id` + flash sukses; validasi gagal render `edit.ejs`; jika update mengembalikan null → teks | 302; 400 (validasi); 404 teks; 302 login | Wajib login |
+| POST | `/produk/:id/delete` | Param `id` | Redirect ke `/profile` bila Referer berisi `/profile`, selain itu ke `/`; flash sukses/peringatan (tidak ada 404) | 302; 302 login | Wajib login |
+| POST | `/produk/:id/toggle-stok` | Param `id` | Ubah `stok` true↔false, kirim notifikasi Telegram, redirect ke Referer atau `/produk/:id` | 302; 302 login | Wajib login |
+| GET | `/login` | Query `redirect` (opsional) | HTML form login (`login.ejs`, membawa `redirectUrl`) | 200; 302 ke `/profile` bila sudah login | Publik |
+| POST | `/login` | Form: `email` (wajib), `password` (wajib), `redirectUrl` (opsional, default `/profile`) | Sukses set session + flash lalu redirect ke `redirectUrl`; kredensial salah render `login.ejs` + error; field kosong render `login.ejs` | 302 (sukses); 200 (kredensial salah); 400 (field kosong); 500 | Publik |
+| GET | `/logout` | — | Hapus session + cookie, redirect `/` | 302 | Publik |
+| GET | `/register` | — | HTML form registrasi (`register.ejs`) | 200; 302 ke `/profile` bila sudah login | Publik |
+| POST | `/register` | Form: `nama` (wajib), `email` (wajib), `password` (wajib), `no_hp`, `lokasi` | Sukses buat user, kirim notifikasi Telegram, auto-login, redirect `/profile`; email duplikat render `register.ejs` + error; validasi gagal render `register.ejs` | 302 (sukses); 200 (email duplikat); 400 (validasi); 500 | Publik |
+| GET | `/profile` | — | HTML profil + daftar iklan milik user (`profile.ejs`) | 200; 302 login; 302 ke `/` jika error | Wajib login |
+| POST | `/profile` | Form: `nama` (wajib), `no_hp`, `lokasi`, `bio` | Render `profile.ejs` dengan pesan sukses; validasi gagal render `profile.ejs` + error | 200 (sukses); 400 (validasi); 302 login | Wajib login |
+| GET | `/chat` | — | HTML AI Assistant mobile-first (`chat.ejs`) | 200 | Publik |
+
+### 2.2.2 REST API
+
+Objek produk yang dikembalikan (`formatProdukRow`):
+
+```json
+{
+  "id": 1,
+  "nama": "Laptop ASUS ROG Strix SCAR 15 Core i9 RTX 3070Ti",
+  "kategori": "Laptop",
+  "harga": 21500000,
+  "stok": true,
+  "gambar": "https://...",
+  "lokasi": "Sleman, D.I. Yogyakarta",
+  "waktu_post": "Hari ini",
+  "kondisi": "Bekas",
+  "deskripsi": "Kondisi mulus 98%, ...",
+  "penjual": { "id": 1, "nama": "Budi Hartono", "no_hp": "0812-3456-7890", "lokasi": "Sleman, D.I. Yogyakarta" },
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+
+| Method | Path | Request | Response | Status | Hak akses |
+|---|---|---|---|---|---|
+| GET | `/api/status` | — | `{ "status":"ok", "app":"Stalin Store REST API", "database":"PostgreSQL (Connected)" \| "Standalone Data Store (Active)", "message":"...", "timestamp":"ISO" }` | 200 | Publik |
+| GET | `/api/produk` | Query opsional `q`, `kategori`, `lokasi` | `{ "sukses":true, "pesan":"...", "total":8, "data":[ objek produk ] }` | 200; 500 `{sukses:false,pesan,error}` | Publik |
+| GET | `/api/produk/:id` | Param `id` | `{ "sukses":true, "pesan":"...", "data": objek produk }`; tidak ada → `{sukses:false,pesan:"Produk dengan ID ... tidak ditemukan di database"}` | 200; 404; 500 | Publik |
+| POST | `/api/produk` | JSON body: `nama`*, `kategori`*, `harga`*, `kondisi`*, `lokasi`, `gambar`, `deskripsi`, `stok` (opsional, default `true`) | `{ "sukses":true, "pesan":"Data produk baru berhasil disimpan ke dalam database", "data": objek produk }`; validasi gagal → `{sukses:false,pesan:"Validasi gagal",errors:[...]}`; penjual diisi default id 1 "Budi Hartono" | 201; 400; 500 | Publik (tanpa auth pada kode saat ini) |
+| PUT | `/api/produk/:id` | JSON body parsial; field yang tidak dikirim memakai nilai lama; `stok` opsional boolean/`"true"` | `{ "sukses":true, "pesan":"Data produk dengan ID ... berhasil diperbarui di database", "data": objek produk hasil update }` | 200; 400 validasi; 404 produk tidak ada; 500 | Publik |
+| DELETE | `/api/produk/:id` | Param `id` | `{ "sukses":true, "pesan":"Produk dengan ID ... berhasil dihapus dari database", "data": { "id": 9 } }` | 200; 404; 500 | Publik |
+| POST | `/api/chat` | JSON body: `{ "message": "string" }` — wajib string tidak kosong, maksimal 500 karakter | Normal: `{ "success":true, "data":{ "reply":"...", "products":[objek produk], "guardrailBlocked":false, "source":"gemini" \| "fallback_catalog" \| "fallback_substitution" \| "fallback_pc_builder" \| "fallback_greeting" \| "fallback_general", "responseTimeMs":1, "timestamp":"ISO" } }`. Prompt injection: `{ "success":true, "data":{ "reply":"⛔ ...", "guardrailBlocked":true } }` (properti lain tidak dikirim). Validasi gagal: `{ "success":false, "error":"..." }`. Error tak terduga: `{ "success":false, "error":"Terjadi gangguan teknis...", "details":"...", "emergencyContact":{ "name":"Budi Hartono", "whatsapp":"0812-3456-7890" } }` | 200 (normal, guardrail, injection); 400 (kosong/terlalu panjang); 500 (error controller) | Publik |
+
+Catatan penting perilaku `/api/chat`:
+- Kegagalan/timeout/empty dari Gemini **tidak** menjadi 5xx; `gemini.service.js` menangkapnya dan menjalankan fallback lokal dengan HTTP 200 (`source` bernilai `fallback_*`).
+- Out-of-context (`resep`, `kue`, `politik`, dll.) dan negosiasi harga dijawab 200 dengan `guardrailBlocked` sesuai jenisnya (`true` untuk out-of-context/injection, `false` untuk negosiasi pada kode saat ini).
+- `responseTimeMs` dihitung controller dari awal `generateResponse` sampai selesai, sehingga hanya mencakup waktu service, bukan total jaringan browser.
+
+### 2.2.3 Endpoint Monitoring (tambahan Week 15, di luar PRD)
+
+| Method | Path | Request | Response | Status | Hak akses |
+|---|---|---|---|---|---|
+| GET | `/health` | — | `{ "status":"ok", "service":"stalin-store", "uptimeSeconds":12.34, "timestamp":"ISO", "requestId":"req-..." }` | 200 | Publik |
+| GET | `/ready` | — | `{ "status":"ready", "checks":{ "database":{ "status":"up"\|"fallback", "mode":"postgresql"\|"in-memory-fallback" } }, "timestamp":"ISO", "requestId":"..." }` | 200 (tetap ready saat fallback) | Publik |
+| GET | `/api/metrics` | — | `{ "success":true, "data":{ "totalRequests":408, "statusCodes":{...}, "statusClasses":{"2xx":...,"3xx":...,"4xx":...,"5xx":...}, "error5xx":0, "latencyMs":{"p50":...,"p95":...,"p99":...,"avg":...,"samples":...}, "rps":..., "uptimeSeconds":..., "memoryUsage":{...}, "timestamp":"ISO" } }` | 200 | Publik |
+
+Contoh snapshot metrik final (setelah E2E + load test, `tugas/screenshots/week15-metrics-response.json`): `totalRequests=408`, `200:405`, `302:1`, `400:1`, `404:1`, `error5xx=0`, latensi keseluruhan `p50=3.56 ms`, `p95=9.37 ms`, `p99=12.94 ms`, `avg=4.14 ms`, `rps=14.1`, `rssMB=75.18`, `heapUsedMB=16.79`.
+
+## 2.3 Database (Skema MySQL)
+
+> **Catatan implementasi:** repositori menyediakan skema **MySQL/MariaDB** di `database/schema_mysql.sql` (`CREATE DATABASE products_db` dengan `utf8mb4`, engine InnoDB) dan skema **PostgreSQL** di `database/schema.sql`. Driver runtime yang benar-benar dipakai aplikasi adalah `pg` (PostgreSQL) dengan tabel `users` dan `produk` yang setara; jika PostgreSQL gagal tersambung, aplikasi memakai in-memory store. Jadi dokumentasi MySQL di bawah adalah bentuk skema yang diminta untuk laporan; eksekusi runtime mengikuti PostgreSQL.
+
+### 2.3.1 ERD
+
+```mermaid
+erDiagram
+    USERS {
+        int id PK
+        varchar nama
+        varchar email UK
+        varchar password
+        varchar no_hp
+        varchar lokasi
+        text bio
+        text avatar
+        varchar bergabung
+        timestamp created_at
+    }
+
+    PRODUK {
+        int id PK
+        varchar nama
+        varchar kategori
+        bigint harga
+        boolean stok
+        text gambar
+        varchar lokasi
+        varchar waktu_post
+        varchar kondisi
+        text deskripsi
+        int penjual_id FK "relasi logis, tanpa constraint FK"
+        varchar penjual_nama
+        varchar penjual_nohp
+        varchar penjual_lokasi
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    USERS ||--o{ PRODUK : "menjual (penjual_id)"
+```
+
+### 2.3.2 Tabel
+
+**Tabel `users`**
+
+| Kolom | Tipe MySQL | Constraint / default | Keterangan |
+|---|---|---|---|
+| `id` | `INT AUTO_INCREMENT` | `PRIMARY KEY` | ID pengguna |
+| `nama` | `VARCHAR(100)` | `NOT NULL` | Nama lengkap |
+| `email` | `VARCHAR(150)` | `NOT NULL UNIQUE` | Login; pencarian case-insensitive |
+| `password` | `VARCHAR(255)` | `NOT NULL` | **Disimpan plain text pada implementasi saat ini**; belum di-hash |
+| `no_hp` | `VARCHAR(50)` | `NULL` | Nomor HP/WhatsApp |
+| `lokasi` | `VARCHAR(100)` | `NULL` | Lokasi |
+| `bio` | `TEXT` | `NULL` | Bio profil |
+| `avatar` | `TEXT` | `NULL` | URL avatar |
+| `bergabung` | `VARCHAR(50)` | `NULL` | Label bulan bergabung |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Waktu pembuatan |
+
+**Tabel `produk`**
+
+| Kolom | Tipe MySQL | Constraint / default | Keterangan |
+|---|---|---|---|
+| `id` | `INT AUTO_INCREMENT` | `PRIMARY KEY` | ID produk |
+| `nama` | `VARCHAR(255)` | `NOT NULL` | Nama produk |
+| `kategori` | `VARCHAR(100)` | `NOT NULL`, `INDEX idx_kat` | Kategori (whitelist di aplikasi) |
+| `harga` | `BIGINT` | `NOT NULL DEFAULT 0` | Harga Rupiah |
+| `stok` | `BOOLEAN` | `DEFAULT TRUE` | `true` tersedia / `false` terjual |
+| `gambar` | `TEXT` | `NULL` | URL gambar |
+| `lokasi` | `VARCHAR(100)` | `NULL`, `INDEX idx_lok` | Lokasi COD |
+| `waktu_post` | `VARCHAR(50)` | `DEFAULT 'Hari ini'` | Label waktu posting |
+| `kondisi` | `VARCHAR(50)` | `DEFAULT 'Bekas'` | `Baru` / `Bekas` |
+| `deskripsi` | `TEXT` | `NULL` | Deskripsi |
+| `penjual_id` | `INT` | `DEFAULT 1` | Relasi logis ke `users.id` |
+| `penjual_nama` | `VARCHAR(100)` | `DEFAULT 'Budi Hartono'` | Snapshot nama penjual |
+| `penjual_nohp` | `VARCHAR(50)` | `DEFAULT '0812-3456-7890'` | Snapshot no HP |
+| `penjual_lokasi` | `VARCHAR(100)` | `DEFAULT 'Sleman, D.I. Yogyakarta'` | Snapshot lokasi |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Waktu dibuat |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` | Waktu diubah |
+
+File `schema_mysql.sql` juga berisi seeding 1 user demo (`user@stalinstore.com` / `password123`, data contoh pengembangan) dan 8 produk hardware; pada data seed final terdapat 2 produk berstatus `stok=0` (PC Gaming Fullset id 3 dan Mouse Logitech id 8). Seeder kategori terpisah ada di `seeder/categories.seed.js`.
+
+### 2.3.3 Relasi
+
+- **`users` 1 — N `produk`** melalui `produk.penjual_id`.
+- Relasi bersifat **logis**: DDL MySQL maupun PostgreSQL **tidak memasang `FOREIGN KEY ... REFERENCES users(id)`**. Integritas dijaga oleh aplikasi (`penjual_id` diisi dari session user saat `POST /jual`, atau default `1` saat `POST /api/produk`).
+- Kolom `penjual_nama`, `penjual_nohp`, `penjual_lokasi` adalah **snapshot** agar data penjual pada iklan tidak berubah ketika profil pengguna diperbarui.
+- Query runtime memakai **parameterized query** (`$1`, `$2`, … pada PostgreSQL) sehingga aman dari SQL injection; tidak ada `cart`, `orders`, `payments`, atau tabel transaksi lain karena alur checkout/add-to-cart PRD tidak dibangun.
+
+### 2.3.4 Validasi
+
+**Validasi level database (DDL):** `NOT NULL` pada `users.nama`, `users.email`, `users.password`, `produk.nama`, `produk.kategori`, `produk.harga`; `UNIQUE` pada `users.email`; `PRIMARY KEY` pada kedua tabel; default nilai kolom; index `idx_kat`, `idx_lok` di MySQL (PostgreSQL menambah index `nama`). Tidak ada `CHECK` constraint, trigger, atau FK pada skema saat ini.
+
+**Validasi & sanitasi level aplikasi (`utils/validator.js`, server-side):**
+
+| Objek | Field | Aturan |
+|---|---|---|
+| Produk (web & API) | `nama` | Wajib; tag HTML dibuang; panjang 3–120 karakter |
+| Produk | `harga` | Wajib; angka finite; bilangan bulat; minimal `1000`; maksimal `2.000.000.000` |
+| Produk | `kategori` | Wajib; whitelist: `Laptop`, `Komponen PC`, `Komputer`, `Monitor`, `Aksesoris Gaming` |
+| Produk | `kondisi` | Wajib; whitelist: `Baru`, `Bekas` |
+| Produk | `lokasi` | Opsional; tag HTML dibuang; maks 100 karakter |
+| Produk | `gambar` | Opsional; harus URL `http`/`https` valid; maks 500 karakter |
+| Produk | `deskripsi` | Opsional; tag HTML dibuang; maks 2000 karakter |
+| Register | `nama` | Wajib; 3–80 karakter |
+| Register | `email` | Wajib; format email valid; maks 150 karakter; duplikat ditolak |
+| Register | `password` | Wajib; 6–100 karakter |
+| Register | `no_hp` | Opsional; regex `^[0-9+\-\s()]{8,20}$` |
+| Register | `lokasi` | Opsional; maks 100 karakter |
+| Login | `email`, `password` | Wajib diisi; email dinormalisasi lowercase; pencocokan kredensial |
+| Profil | `nama` | Wajib; 3–80 karakter |
+| Profil | `no_hp` | Opsional; regex yang sama |
+| Profil | `lokasi` / `bio` | Maks 100 / 500 karakter |
+| Chat | `message` | Wajib string tidak kosong; maks 500 karakter; tag HTML di-strip; pola prompt injection diblokir |
+
+Sanitasi umum: karakter kontrol (`\u0000–\u001F`, `\u007F`) diubah menjadi spasi, spasi berlebih dinormalisasi, trim, dan tag HTML dibuang pada field teks. Output EJS memakai `<%= %>` (auto-escape) dan `views/chat.ejs` memakai `escapeHtml()` sebelum `innerHTML`.
+
+**Temuan keamanan yang dicatat:** password masih dibandingkan plain text (`user.password !== password`) dan REST `/api/produk` belum dilindungi autentikasi; keduanya adalah keterbatasan rilis yang perlu diperbaiki sebelum produksi (hash password, auth/otorisasi API, rate limiting).
+
+## 2.4 Integrasi AI (Google Gemini + Intelligent Fallback Engine)
+
+### Alur utama
+
+1. Pengguna membuka `GET /chat`, mengetik pesan, atau menekan tombol **Quick Reply** (`Cari Laptop`, `Cek Stok Barang`, `Rakit PC 10 Jt`, `Part Pengganti`). Frontend memanggil `POST /api/chat` dengan `{ "message": "..." }`.
+2. Middleware `validateChatInput` memeriksa: pesan kosong/bukan string → `400`; panjang >500 → `400`; pola **prompt injection** (mis. "ignore previous instructions", "abaikan instruksi sebelumnya", "jailbreak") → `200` dengan `guardrailBlocked: true`; selain itu tag HTML di-strip dan lanjut.
+3. `chat.controller.postChatMessage` memanggil `geminiService.generateResponse(message)` dan mengukur `responseTimeMs`.
+4. `gemini.service.js` menerapkan **guardrail backend** sebelum memanggil provider:
+   - Kata kunci di luar konteks toko (`resep`, `kue`, `masak`, `politik`, `presiden`, `kode`, `hack`, dll.) → balasan penolakan sopan, `guardrailBlocked: true`.
+   - Kata kunci negosiasi harga (Non-Goal `F-05`: `bisa nego`, `tawar`, `kurangin harganya`, `diskon khusus dong`, dll.) → penolakan sopan "harga pas (nett)", `guardrailBlocked: false`.
+5. **Grounding katalog:** `buildCatalogContext()` mengambil seluruh produk dari `produkModel.getAll()` (PostgreSQL/fallback) dan menyusun daftar ID, nama, kategori, harga, status stok, kondisi, lokasi, deskripsi. `buildSystemInstruction()` menambahkan aturan: hanya topik Stalin Store, tolak di luar konteks, tolak negosiasi, cek stok & substitusi (`US-02`), panduan rakit PC sesuai budget (`US-03`), anti-halusinasi, tag `[PRODUCT_CARD: id]`, gaya bahasa Indonesia ringkas mobile.
+6. **Jika `GEMINI_API_KEY` terkonfigurasi** (`isConfigured`: key >10 karakter dan bukan placeholder): `callGeminiApi()` memanggil `https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key=...` dengan `AbortController` timeout `GEMINI_TIMEOUT_MS` (default **8000 ms**), `temperature: 0.4`, `maxOutputTokens: 800`. Respons teks diproses `extractProductCards()`: tag `[PRODUCT_CARD: id]` dihapus dari teks dan ID dicocokkan ke katalog untuk membentuk `products`. `source = "gemini"`.
+7. **Jika API key tidak ada, panggilan gagal, timeout, atau respons kosong:** service beralih ke `runIntelligentFallback()` (grounding ke katalog lokal) dengan urutan skenario: substitusi produk habis (`mouse`/`logitech` → mouse habis + rekomendasi keyboard; `pc gaming`/`komputer fullset` → PC habis + CPU/VGA), rakit PC (`rakit`/`budget` → CPU + RAM + monitor), laptop, VGA/GPU, daftar produk/stok, sapaan, dan jawaban umum dengan kontak WhatsApp admin. `source` menjadi `fallback_substitution`, `fallback_pc_builder`, `fallback_catalog`, `fallback_greeting`, atau `fallback_general`.
+8. Controller mengembalikan `200` dengan `reply`, `products`, `guardrailBlocked`, `source`, `responseTimeMs`, `timestamp`. Frontend merender balasan (escape HTML + bold/newline terbatas) dan kartu produk yang bisa diklik ke `/produk/:id`.
+
+### Penanganan error AI
+
+| Kondisi | Perilaku | Status HTTP |
+|---|---|---|
+| Pesan kosong / bukan string / >500 karakter | `{success:false, error:"..."}` dari `validateChatInput` | 400 |
+| Prompt injection | Balasan penolakan, `guardrailBlocked:true` | 200 |
+| Pertanyaan di luar konteks | Balasan guardrail, `guardrailBlocked:true` | 200 |
+| Negosiasi harga | Penolakan harga pas, `guardrailBlocked:false` | 200 |
+| `GEMINI_API_KEY` kosong/placeholder | Langsung fallback engine | 200 (`source: fallback_*`) |
+| Gemini HTTP error (401/429/5xx), timeout >8 detik, respons kosong | Error dicatat di console server; fallback engine | 200 (`source: fallback_*`) |
+| Error tak terduga di controller | `{success:false, error:"Terjadi gangguan teknis...", details, emergencyContact}` | 500 |
+| Error jaringan browser | UI menampilkan panel "Koneksi AI Mengalami Kendala" + tombol WhatsApp admin (`appendErrorFallback`) | — |
+
+Catatan evaluasi P13: karena `GEMINI_API_KEY` tidak tersedia saat pengujian, seluruh respons nyata berasal dari fallback engine; skenario error provider (kuota 429, key invalid, timeout, sukses) diuji memakai **mock server lokal** yang meniru endpoint `generateContent`. Latency end-to-end fallback yang terukur median **3,57 ms** (bukan latency Gemini nyata). UI tidak menampilkan badge `source`/notice degraded pada kode final; `chat.controller.js` hanya mengembalikan field `reply/products/guardrailBlocked/source/responseTimeMs/timestamp` seperti di atas.
+
+### Keterbatasan fitur AI terhadap PRD
+
+- **US-03 (PC Builder):** fallback mengembalikan komponen tetap CPU Ryzen 7 7800X3D (Rp 6.450.000) + RAM Corsair 32GB (Rp 1.450.000) + Monitor Xiaomi 34" (Rp 4.650.000) = **Rp 12.550.000**, tanpa motherboard dan tanpa mengecek budget pengguna; ini melebihi contoh budget 5 Juta/10 Juta pada acceptance criteria. Instruksi Gemini memang meminta total ≤ budget, tetapi perilaku fallback (mode yang teruji tanpa API key) belum memenuhi US-03.
+- **US-05 (add to cart dari kartu):** kartu produk di `/chat` hanya memiliki tautan **"Lihat Detail →"** ke `/produk/:id`; tidak ada tombol "Lihat/Beli" yang menambahkan barang ke keranjang dan tidak ada modul keranjang/checkout.
+- **Substitusi (US-02):** berjalan untuk data seed tertentu melalui aturan kata kunci hard-coded (mouse habis → rekomendasi keyboard; PC habis → CPU/VGA), bukan pencarian kemiripan umum untuk semua produk; tetap dinilai sebagai bukti parsial yang nyata.
+
+## 2.5 Integrasi Telegram (tambahan Pertemuan 14, di luar PRD baseline)
+
+### Arah Aplikasi → Admin (notifikasi)
+
+| Pemicu | Titik hook | Template | Kondisi |
+|---|---|---|---|
+| Registrasi berhasil | `authController.postRegister` setelah `userModel.createUser` | `PENGGUNA BARU TERDAFTAR` (tanpa password) | Hanya jika user berhasil dibuat |
+| Pasang iklan web berhasil | `mainController.postJualProduk` setelah `produkModel.create` | `IKLAN BARU DIPASANG` | Hanya jika produk tersimpan |
+| Tambah produk REST API berhasil | `mainController.createProdukAPI` setelah `produkModel.create` | `IKLAN BARU DIPASANG` | Hanya jika produk tersimpan |
+| Toggle status stok | `mainController.postToggleStok` setelah `produkModel.toggleStok` | `STATUS STOK PRODUK DIPERBARUI` | Hanya jika produk ditemukan |
+| Edit (`PUT /api/produk/:id`, `POST /produk/:id/edit`) dan hapus (`DELETE`) | — | Tidak ada notifikasi | Sesuai implementasi saat ini |
+
+Mekanisme: controller memanggil `telegramNotification.service` → `telegram.service.notifyAdmin(text)`. Jika token/chat ID belum valid → `{ok:false, skipped:true}` tanpa error. Jika valid → `sendMessage` ke `TELEGRAM_CHAT_ID` dengan timeout **5000 ms**; error jaringan/API ditangkap, token disanitasi (`sanitizeError` mengganti token dengan `***`), dicatat ke console, dan **tidak pernah melempar error** sehingga proses bisnis web tetap berhasil. Pesan panjang dipecah per 4000 karakter (batas Telegram 4096).
+
+### Arah Admin → Aplikasi (bot command via long polling)
+
+Saat `npm start`, `app.js` memanggil `telegramBot.startPolling()` bila `TELEGRAM_BOT_TOKEN` valid dan `TELEGRAM_POLLING_ENABLED` bukan `false`. Alur: `getMe()` → verifikasi identitas bot (401/404 → polling berhenti) → loop `getUpdates(offset, timeout)` dengan `allowed_updates: ["message"]` → `handleUpdate` → `handleMessage` → balasan `sendMessageChunked`.
+
+| Command | Argumen | Hak akses | Perilaku |
+|---|---|---|---|
+| `/start`, `/help` | — | Semua chat | Menampilkan panduan, daftar command, chat ID, status akses (ADMIN / pengguna umum) |
+| `/stok [kata kunci]` | Opsional keyword | Admin (`TELEGRAM_CHAT_ID` atau `TELEGRAM_ADMIN_CHAT_IDS`) | Mengambil `produkModel.getAll({q: keyword})`, merangkum produk tersedia (maks 15) & habis (maks 10) |
+| `/ringkasan` | — | Admin | Statistik total/tersedia/habis, total nilai katalog, nilai stok tersedia, rata-rata harga, sebaran per kategori |
+| Command lain | — | Semua chat | Membalas "Perintah /... tidak dikenal" |
+| Teks bukan command | — | Semua chat | Membalas "Bot ini hanya melayani perintah" |
+| `/stok` atau `/ringkasan` dari chat non-admin | — | Ditolak | Membalas "Akses ditolak", tidak memanggil model |
+
+Penanganan error: 409 (getUpdates lain aktif) → polling dihentikan; 401/404 → token tidak valid, polling dihentikan; gangguan jaringan/5xx → log tercatat, menunggu `TELEGRAM_POLL_RETRY_DELAY_MS` (default 3000 ms) lalu mencoba lagi; error parsing update ditangkap agar loop tidak mati; `pollingActive`/`pollingPromise` mencegah dua loop aktif. Tanggal/waktu memakai locale `id-ID`.
+
+Catatan kejujuran: token bot Telegram asli **tidak tersedia** di lingkungan pengembangan dan tidak ada kredensial yang ditulis ke repository. Pengujian P14 dijalankan terhadap aplikasi Express nyata yang diarahkan ke **mock Bot API lokal** melalui `TELEGRAM_API_BASE` (`getMe`, `getUpdates`, `sendMessage`), dengan screenshot simulasi berlabel. Verifikasi terhadap bot Telegram asli belum dilakukan.
+
+## 2.6 Pemetaan Fitur PRD terhadap Implementasi
+
+Status memakai empat label yang diminta: **Selesai / Segian / Belum / Dibatalkan**.
+
+| ID | Fitur (PRD) | Terkait US | Endpoint | Tabel | Modul utama | Status | Lokasi Lampiran A |
+|---|---|---|---|---|---|---|---|
+| F-01 | Automated AI Response Engine 24/7 | US-01 | `GET /chat`, `POST /api/chat` | `produk` (grounding katalog) | `views/chat.ejs`, `controllers/chat.controller.js`, `services/gemini.service.js`, `middlewares/validateChatInput.js`, `config/gemini.js` | **Selesai** | A.1, A.5, A.6 |
+| F-02 | Smart Product Substitution & PC Builder Logic | US-02, US-03 | `POST /api/chat` | `produk` | `services/gemini.service.js` (system instruction + `runIntelligentFallback`), `models/produkModel.js` | **Segian** — substitusi seed tertentu berjalan (mis. mouse habis → keyboard; PC habis → CPU/VGA); PC builder fallback memakai komponen tetap, total Rp 12.550.000, tanpa motherboard dan tanpa cek budget, sehingga acceptance US-03 belum terpenuhi | A.2, A.5 |
+| F-03 | Interactive Chat Card & Quick Replies | US-04, US-05 | `GET /chat`, `POST /api/chat` | `produk` | `views/chat.ejs` (quick replies + kartu produk), `services/gemini.service.js` (`extractProductCards`) | **Segian** — quick replies dan kartu produk interaktif tersedia; tombol kartu hanya "Lihat Detail →" ke `/produk/:id`, bukan "Lihat/Beli" yang otomatis add-to-cart | A.5, A.6 |
+| F-04 | Dark Mode UI | US-01 | `GET /chat` | — | `views/chat.ejs` (Tailwind `darkMode: 'class'`, tombol toggle, `localStorage` key `theme`) | **Selesai khusus halaman `/chat`** — halaman web lain belum memiliki dark mode | A.6 |
+| F-05 | Fitur Negosiasi Harga Otomatis | (Tidak ada) | `POST /api/chat` (guardrail menolak) | — | `services/gemini.service.js` (`NEGOTIATION_KEYWORDS`, system instruction non-goal) | **Dibatalkan** (Non-Goal / Won't) — tidak ada fitur negosiasi; permintaan tawar ditolak dengan kebijakan harga pas | A.5 |
+| Scope PRD §7.3 | Checkout terintegrasi / add to cart dari chat | US-05 | — | — (tidak ada tabel cart/order) | — | **Belum** — tidak ada endpoint, tabel, maupun modul keranjang/checkout | — |
+
+Ringkasan jujur: dari 5 fitur PRD, **2 selesai** (F-01; F-04 untuk `/chat`), **2 sebagian** (F-02, F-03), **1 dibatalkan sesuai Non-Goal** (F-05), dan **1 butir in-scope checkout/add-to-cart belum dikerjakan**. Tidak ada native app, sistem pengaduan/retur, atau backend inventaris gudang (ketiganya out of scope pada PRD).
+
+### 2.6.1 Pemetaan Tambahan di Luar PRD Baseline
+
+| Tambahan | Endpoint / modul | Tabel | Status | Lokasi |
+|---|---|---|---|---|
+| REST API CRUD produk & status | `GET /api/status`, `GET/POST/PUT/DELETE /api/produk`, `controllers/mainController.js` | `produk` | Selesai (catatan: publik tanpa auth) | A.2, A.4 |
+| Autentikasi & profil | `/login`, `/register`, `/logout`, `/profile`, `controllers/authController.js`, `middlewares/auth.js` | `users` | Selesai (password masih plain text) | A.3 |
+| Integrasi Telegram | hook di controller + `services/telegram*.service.js`, `config/telegram.js` | `produk`, `users` | Selesai secara kode & simulasi mock; belum diuji token asli | A.7 |
+| Monitoring, logging, request ID | `/health`, `/ready`, `/api/metrics`, `middlewares/logger.js`, `utils/metrics.js`, `controllers/healthController.js` | — (in-memory) | Selesai | A.8 |
+| Skema MySQL | `database/schema_mysql.sql` | `users`, `produk` | Tersedia sebagai DDL; runtime memakai PostgreSQL/fallback | A.9 |
+| E2E & load testing | `scripts/e2eSmoke.js`, `scripts/loadTest.js`, `npm test` | — | Selesai | Bagian 3 |
+
+## 2.7 Ketercapaian Metrik PRD
+
+| ID | Metrik & target | Hasil | Status |
+|---|---|---|---|
+| M-01 | Customer Response Time `< 2 detik` sejak pesan dikirim | Pada mode fallback lokal (tanpa API key), pengukuran P13: median latency end-to-end **3,57 ms** (range 3,07–5,15 ms), `responseTimeMs` 0–1 ms; respons guardrail/injection langsung. **Latency Gemini nyata belum terukur** karena API key tidak tersedia. | Terpenuhi pada fallback lokal; belum terverifikasi untuk provider Gemini nyata |
+| M-02 | Search to Find Time `< 1 menit` untuk rekomendasi pengganti barang kosong | Fallback substitusi langsung menampilkan produk pengganti untuk skenario seed (`mouse` habis → rekomendasi keyboard terlihat dalam satu balasan chat). Tidak ada user study pengukuran waktu; PC builder belum memenuhi US-03. | Terpenuhi secara fungsional untuk substitusi terbatas; belum ada pengukuran waktu pengguna |
+
+---
